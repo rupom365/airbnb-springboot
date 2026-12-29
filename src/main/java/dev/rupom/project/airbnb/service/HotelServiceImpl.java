@@ -1,5 +1,7 @@
 package dev.rupom.project.airbnb.service;
 
+import dev.rupom.project.airbnb.entity.enums.UserRole;
+import dev.rupom.project.airbnb.exception.ForbiddenException;
 import dev.rupom.project.airbnb.config.RedisCacheConfig;
 import dev.rupom.project.airbnb.dto.HotelRequest;
 import dev.rupom.project.airbnb.dto.HotelResponse;
@@ -42,7 +44,12 @@ public class HotelServiceImpl implements HotelService {
             hotel.setActive(false);
         }
 
-        hotel.setOwner(userRepository.getReferenceById(SecurityUtils.getCurrentUserId()));
+        var owner = userRepository.lockAccount(SecurityUtils.getCurrentUserId()).orElseThrow();
+        if (!owner.getRoles().contains(UserRole.Manager)
+                && !owner.getRoles().contains(UserRole.Admin)) {
+            throw new ForbiddenException("Hosting access is required.");
+        }
+        hotel.setOwner(owner);
         Hotel savedHotel = hotelRepository.save(hotel);
         log.info("Hotel with id: {} has been created", savedHotel.getId());
         return mapper.toHotelResponse(savedHotel);

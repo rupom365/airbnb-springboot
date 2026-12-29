@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.entity;
 
+import dev.rupom.project.airbnb.config.DatabaseActivity;
 import dev.rupom.project.airbnb.entity.enums.PayoutStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
+@EntityListeners(DatabaseActivity.class)
 @Table(name = "payouts")
 @Getter
 @Setter

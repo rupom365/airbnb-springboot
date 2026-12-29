@@ -1,5 +1,10 @@
 package dev.rupom.project.airbnb;
 
+import dev.rupom.project.airbnb.repository.AuditRepository;
+import dev.rupom.project.airbnb.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -54,6 +59,83 @@ class AirBnbApplicationTests {
         assertTrue(paths.has("/api/v1/hotels/search"));
         assertTrue(paths.has("/api/v1/bookings"));
         call("GET", "bookings/my-bookings", null, null, 401);
+    }
+
+    private String login(String role) throws Exception {
+        return post("auth/login", null, Map.of("email", role + "@airbnb.com", "password", role + "123"), 200)
+                .get("token").asString();
+    }
+
+    @Test
+    void hostingChangesApplyImmediatelyAndStayScoped() throws Exception {
+        var applicant = post("auth/signup", null, Map.of("name", "New Host", "email", "newhost@example.com",
+                "password", "test-password"), 201);
+        String token = applicant.get("token").asString();
+        String admin = login("admin");
+        String path = "admin/accounts/" + applicant.get("id").asLong() + "/hosting/";
+        post("workspace/hosting-request", token, null, 200);
+        var history = json.readTree(call("GET", "admin/operations/audit?category=Access", admin, null, 200));
+        String requestId = history.get("items").get(0).get("requestId").asString();
+        var trace = json.readTree(call("GET", "admin/operations/audit?requestId=" + requestId, admin, null, 200));
+        assertEquals(2, trace.get("total").asInt());
+        post("workspace/hosting-request", token, null, 409);
+        assertEquals(1, json.readTree(call("GET", "admin/accounts?pending=true&term=newhost", admin, null, 200))
+                .get("total").asInt());
+        post(path + "DECLINE", admin, null, 200);
+        post("workspace/hosting-request", token, null, 200);
+        post(path + "GRANT", admin, null, 200);
+        assertEquals(0, json.readTree(call("GET", "admin/operations/reservations", token, null, 200))
+                .get("total").asInt());
+        assertTrue(json.readTree(call("GET", "admin/operations/overview", token, null, 200))
+                .get("totals").isEmpty());
+        post(path + "REVOKE", admin, null, 200);
+        assertFalse(call("GET", "workspace/me", token, null, 200).contains("Manager"));
+        call("GET", "admin/operations/overview", token, null, 403);
+    }
+
+    @Test
+    void onlyAdminsManagePeopleAndDatabaseActivity() throws Exception {
+        String host = login("host");
+        String admin = login("admin");
+        for (String path : List.of("admin/accounts", "admin/operations/database", "admin/operations/audit")) {
+            call("GET", path, host, null, 403);
+            call("GET", path, admin, null, 200);
+        }
+        var rows = json.readTree(call("GET", "admin/operations/database", admin, null, 200)).get("rows");
+        assertTrue(rows.get("Properties").asLong() >= 3);
+        var directory = json.readTree(call("GET", "admin/accounts?term=host%40airbnb.com", admin, null, 200));
+        var user = directory.get("items").get(0);
+        assertFalse(user.has("password"));
+        post("admin/accounts/" + user.get("id").asLong() + "/hosting/REVOKE", admin, null, 409);
+    }
+
+    @Test
+    void auditRollsBackWithEntityChanges(
+            @Autowired PlatformTransactionManager manager,
+            @Autowired UserRepository users,
+            @Autowired AuditRepository audit) {
+        long before = audit.count();
+        new TransactionTemplate(manager).executeWithoutResult(transaction -> {
+            var user = users.findByEmail("guest@airbnb.com").orElseThrow();
+            user.setName("Temporary name");
+            users.flush();
+            assertEquals(before + 1, audit.count());
+            transaction.setRollbackOnly();
+        });
+        assertEquals(before, audit.count());
+        assertNotEquals("Temporary name", users.findByEmail("guest@airbnb.com").orElseThrow().getName());
+    }
+
+    @Test
+    void logsMetadataForChangesAndFailedActions() throws Exception {
+        String admin = login("admin");
+        post("auth/login", null, Map.of("email", "guest@airbnb.com", "password", "wrong-pass"), 401);
+        String errors = call("GET", "admin/operations/audit?category=Auth&errors=true", admin, null, 200);
+        assertFalse(errors.contains("wrong-pass"));
+        assertEquals(401, json.readTree(errors).get("items").get(0).get("status").asInt());
+        String changes = call("GET", "admin/operations/audit?category=Database", admin, null, 200);
+        assertFalse(changes.contains("guest@airbnb.com"));
+        assertTrue(json.readTree(changes).get("total").asInt() >= 10);
     }
 
     @Test

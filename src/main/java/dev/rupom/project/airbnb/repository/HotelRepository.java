@@ -11,6 +11,7 @@ import java.util.Optional;
 public interface HotelRepository extends JpaRepository<Hotel, Long> {
     List<Hotel> findByCityIgnoreCaseAndActiveTrue(String city);
     List<Hotel> findByActiveTrue();
+    boolean existsByOwnerId(Long ownerId);
     boolean existsByIdAndOwnerId(Long id, Long ownerId);
     List<Hotel> findByOwnerId(Long ownerId);
     Optional<Hotel> findByNameIgnoreCase(String name);

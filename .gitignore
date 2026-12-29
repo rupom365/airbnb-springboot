@@ -35,3 +35,6 @@ build/
 # Planning artifacts
 implementation_plan.md
 
+# Local booking database and runtime logs
+/data/
+*.log

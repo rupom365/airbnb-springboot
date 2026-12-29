@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.entity;
 
+import dev.rupom.project.airbnb.config.DatabaseActivity;
 import dev.rupom.project.airbnb.entity.enums.BookingStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -13,6 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
+@EntityListeners(DatabaseActivity.class)
 @Getter
 @Setter
 @NoArgsConstructor

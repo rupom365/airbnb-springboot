@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Roam · Find a stay</title>
     <link rel="stylesheet" href="ui/style.css" />
+    <link rel="stylesheet" href="/ui/workspace.css" />
     <script src="ui/app.js" defer></script>
+    <script src="/ui/workspace.js" defer></script>
   </head>
   <body>
     <header>
@@ -28,10 +30,11 @@
         ><button data-act="saved">Saved</button
         ><button data-act="trips">Trips</button
         ><button data-act="inbox">Inbox</button
-        ><button data-act="host" hidden>Hosting</button>
+        ><button data-act="desk" hidden>Dashboard</button>
       </nav>
       <button id="account" data-act="account">Sign in</button>
     </header>
+    <section id="workspace" hidden aria-label="Dashboard"></section>
     <main>
       <section class="hero">
         <div>

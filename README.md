@@ -13,7 +13,15 @@
 
 ## Run locally with Java 25
 
-The Spring Boot JAR serves the responsive web client and REST API together. The demo uses an in-memory H2 database, 90 days of sample inventory and a temporary signing key. It listens on loopback. Restarting clears demo changes. Images load from Unsplash.
+The Spring Boot JAR serves the responsive web client and REST API together.
+
+### Local data that survives restarts
+
+From the project directory, run `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"` on Windows or `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` on Linux and macOS. The local profile uses a loopback-only H2 file in `./data/roam.mv.db` and seeds sample accounts on first launch. Keep the working directory the same between starts. Sign in again after a restart because the local signing key is temporary. Use the local and demo profiles only with sample data.
+
+### Temporary demo
+
+The demo uses an in-memory H2 database, 90 days of sample inventory and a temporary signing key. It listens on loopback. Restarting clears demo changes. Images load from Unsplash.
 
 ~~~sh
 # Windows PowerShell
@@ -27,9 +35,40 @@ Open [Roam](http://127.0.0.1:8080/). The [API index](http://127.0.0.1:8080/api/v
 
 - Sign up as a guest or use **guest@airbnb.com** / **guest123**. Reserve, simulate payment, save properties, message hosts, preview cancellation refunds and review completed stays.
 - Use **host@airbnb.com** / **host123** to manage listings, rooms, rates, availability, requests and payouts. Save a draft, add rooms, then publish it in Hosting.
-- Use **admin@airbnb.com** / **admin123** for administrative API examples in Swagger. Public signups always get the guest role. Provision trusted managers and admins separately in persistent installations.
+- Use **admin@airbnb.com** / **admin123** for administrative API examples in Swagger. Public signups always get the guest role. Provision the initial trusted administrator separately in PostgreSQL installations. Administrators can then review host requests under People.
 
 Payments, refunds and payouts are simulations. No funds move. The demo disables Kafka publishing, caching, Redis rate limits and payment response replay. Keep these sample accounts local.
+
+### Role dashboards
+
+Sign in from the home page to open the dashboard. Use Explore to return to search and the role button in the header to reopen it.
+
+| Panel | Scope and tools |
+| --- | --- |
+| Guest | Upcoming stays, trip history, receipts, messages, saved properties and hosting requests |
+| Host (Manager) | Owned listings, rates, availability, approvals, filtered reservation ledger, arrivals and payouts |
+| Admin | Platform totals, all listings and reservations, hosting approvals, escrow release, database metrics and activity history |
+
+Guest accounts can request hosting. Administrators can grant, decline and revoke hosting. The API prevents changes to administrators and revocation while the host still owns properties. Refresh the dashboard to see a new role. Existing personal trips remain available through My stays.
+
+### Activity and database
+
+The admin Activity log lists handled write requests with status and duration. Select Database to inspect committed inserts, updates and deletes for accounts, properties, rooms, bookings, payments, payouts, messages, reviews and saved stays. Inspect an event to filter by request ID or export the current page as CSV. Hosting decisions are logged transactionally. Database shows row counts and connection state, plus Hibernate counters when statistics are enabled.
+
+The log records metadata only. Bulk inventory changes appear as API actions. Direct SQL outside the app, requests blocked before controller dispatch and reads are outside this log. Plan retention for the audit_log table before production use.
+
+All paths below are relative to `/api/v1`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /workspace/me | Current role and application status |
+| POST | /workspace/hosting-request | Apply to host |
+| GET | /admin/accounts | Search accounts by term or pending status |
+| POST | /admin/accounts/{id}/hosting/{decision} | GRANT, DECLINE or REVOKE |
+| GET | /admin/operations/overview | Role-scoped booking totals and arrivals |
+| GET | /admin/operations/reservations | Filter by hotel, status and term |
+| GET | /admin/operations/database | Admin database health and counts |
+| GET | /admin/operations/audit | Admin history by category, actor, requestId and errors |
 
 ### Tests and packaging
 
@@ -239,7 +278,7 @@ The caching tier implements a custom `CacheErrorHandler`. If Redis is offline or
 | `POST` | `/admin/hotels/{hotelId}/bookings/{bookingId}/accept` | Host accepts booking request | Host / Admin |
 | `POST` | `/admin/hotels/{hotelId}/bookings/{bookingId}/reject` | Host rejects booking request & releases inventory | Host / Admin |
 | `GET` | `/admin/hotels/{hotelId}/bookings` | List all bookings for hotel | Host / Admin |
-| `POST` | `/admin/bookings/expire-holds` | Manually sweep and release stale 15-minute reservation holds | Admin / Manager |
+| `POST` | `/admin/bookings/expire-holds` | Manually sweep and release stale 15-minute reservation holds | Admin |
 
 ### Guest-Host Messaging (`/conversations`)
 | Method | Endpoint | Description | Access |

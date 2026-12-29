@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.entity;
 
+import dev.rupom.project.airbnb.config.DatabaseActivity;
 import dev.rupom.project.airbnb.entity.enums.UserRole;
 import jakarta.persistence.*;
 import lombok.*;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 @Entity
+@EntityListeners(DatabaseActivity.class)
 @Getter
 @Setter
 @AllArgsConstructor
@@ -39,6 +41,9 @@ public class User {
 
     @Column(nullable = false)
     private String password;
+
+    private LocalDateTime hostingRequestedAt;
+    private LocalDateTime hostingDeclinedAt;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @Builder.Default

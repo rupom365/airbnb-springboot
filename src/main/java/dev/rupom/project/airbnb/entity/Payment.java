@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.entity;
 
+import dev.rupom.project.airbnb.config.DatabaseActivity;
 import dev.rupom.project.airbnb.entity.enums.PaymentMethod;
 import dev.rupom.project.airbnb.entity.enums.PaymentStatus;
 import jakarta.persistence.*;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
+@EntityListeners(DatabaseActivity.class)
 @Getter
 @Setter
 @NoArgsConstructor

@@ -1,5 +1,10 @@
 package dev.rupom.project.airbnb.repository;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import dev.rupom.project.airbnb.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -9,5 +14,19 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> lockAccount(Long id);
+
+    long countByHostingRequestedAtIsNotNull();
+
+    @Query("""
+        select u from User u where (lower(u.name) like lower(concat('%', :term, '%'))
+          or lower(u.email) like lower(concat('%', :term, '%')))
+          and (:pending = false or u.hostingRequestedAt is not null)
+          order by u.id desc
+        """)
+    Page<User> directory(String term, boolean pending, Pageable page);
+
     Boolean existsByEmail(String email);
 }

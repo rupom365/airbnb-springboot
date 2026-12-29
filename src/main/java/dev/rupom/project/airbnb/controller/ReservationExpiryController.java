@@ -20,7 +20,7 @@ public class ReservationExpiryController {
     private final ReservationExpiryService reservationExpiryService;
 
     @PostMapping("/expire-holds")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> triggerExpireHolds() {
         log.info("Admin triggered manual expiration of stale reservation holds");
         int expiredCount = reservationExpiryService.expireStaleReservations();

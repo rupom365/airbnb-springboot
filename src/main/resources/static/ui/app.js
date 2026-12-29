@@ -30,7 +30,7 @@ const money = (n) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number(n)%1 ? 2 : 0,
     maximumFractionDigits: 2,
   });
 const date = (n) => {
@@ -72,10 +72,15 @@ function auth(u) {
     sessionStorage.removeItem("roam");
     saved = [];
   }
-  $("#account").textContent = u?.name || "Sign in";
-  $("[data-act=host]").hidden = !u?.roles.some((r) =>
-    ["Admin", "Manager"].includes(r),
-  );
+  $("#account").textContent = u?.name.split(" ")[0] || "Sign in";
+  const desk = $("[data-act=desk]");
+  desk.hidden = !u;
+  desk.textContent = u?.roles.includes("Admin")
+    ? "Admin"
+    : u?.roles.includes("Manager")
+      ? "Hosting"
+      : "Dashboard";
+  if (!u && !$("#workspace").hidden) workspace.leave();
 }
 function show(title, html) {
   panel.innerHTML = `<h2>${esc(title)}</h2>${html}`;
@@ -173,7 +178,12 @@ function render() {
         : "Explore stays";
   document
     .querySelectorAll("nav button")
-    .forEach((b) => b.classList.toggle("active", b.dataset.act === view));
+    .forEach((b) =>
+      b.classList.toggle(
+        "active",
+        b.dataset.act === ($("#workspace").hidden ? view : "desk"),
+      ),
+    );
   results.innerHTML =
     list
       .map((h) => {
@@ -267,14 +277,8 @@ async function inbox(id, bookingId) {
 }
 const admin = "admin/hotels";
 async function host() {
-  const [list, payouts] = await Promise.all([
-    api(admin),
-    api("admin/payouts/my-payouts"),
-  ]);
-  show(
-    "Hosting",
-    `${btn("new", "Add a property", "", "primary")}${list.map((h) => `<div class="box"><h3>${esc(h.name)}</h3><div class="row">${btn("manage", "Rooms & bookings", h.id)}${btn(h.active ? "deactivate" : "activate", h.active ? "Unlist" : "Publish", h.id)}</div></div>`).join("")}<h3>Payouts</h3>${payouts.map((p) => line("Booking #" + p.bookingId + " · " + p.status, money(p.amount))).join("") || "<p>No payouts yet.</p>"}`,
-  );
+  dialog.close();
+  return workspace.open("properties");
 }
 async function manage(id) {
   const base = admin + "/" + id;
@@ -316,7 +320,10 @@ async function action(a, key = "", room) {
       auth(null);
       dialog.close();
       return action("home");
+    case "desk":
+      return workspace.open();
     case "home":
+      workspace.leave();
       view = "home";
       reset();
       return search();
@@ -325,6 +332,7 @@ async function action(a, key = "", room) {
       view = "home";
       return search();
     case "saved":
+      workspace.leave();
       saved = await api("wishlists");
       view = "saved";
       return search();
@@ -447,7 +455,7 @@ async function submit(f) {
       render();
       const next = afterLogin;
       afterLogin = null;
-      return next?.();
+      return next ? next() : workspace.open();
     }
     case "profile":
       auth({ ...user, ...(await api("users/profile", "PUT", v)) });
@@ -491,7 +499,7 @@ async function submit(f) {
         {
           name: v.name,
           city: v.city,
-          photos: [v.photo, ...(f.original?.photos?.slice(1)||[])],
+          photos: [v.photo, ...(f.original?.photos?.slice(1) || [])],
           amenities: v.amenities.split(",").map((s) => s.trim()),
           ...(hotelId
             ? {}
@@ -558,7 +566,8 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
-  guard(() => submit(e.target), e.submitter);
+  if (!e.target.closest("#workspace"))
+    guard(() => submit(e.target), e.submitter);
 });
 fields.checkInDate.onchange = dates;
 $("#sort").onchange = render;

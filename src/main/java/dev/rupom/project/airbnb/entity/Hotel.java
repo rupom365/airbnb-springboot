@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.entity;
 
+import dev.rupom.project.airbnb.config.DatabaseActivity;
 import dev.rupom.project.airbnb.entity.enums.CancellationPolicy;
 import jakarta.persistence.*;
 import lombok.*;
@@ -12,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@EntityListeners(DatabaseActivity.class)
 @Getter
 @Setter
 @NoArgsConstructor

@@ -1,0 +1,19 @@
+package dev.rupom.project.airbnb.repository;
+
+import dev.rupom.project.airbnb.entity.AuditEntry;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+public interface AuditRepository extends JpaRepository<AuditEntry, Long> {
+    @Query("""
+        select a from AuditEntry a
+        where (:category = '' or a.category = :category)
+        and (:requestId = '' or a.requestId = :requestId)
+        and (:actor is null or a.actorId = :actor)
+        and (:errors = false or a.status >= 400)
+        order by a.id desc
+        """)
+    Page<AuditEntry> history(String category, String requestId, Long actor, boolean errors, Pageable pageable);
+}

@@ -24,9 +24,10 @@ public class AuthController {
     private final dev.rupom.project.airbnb.service.RateLimiterService rateLimiterService;
 
     @PostMapping("/signup")
-    public ResponseEntity<AuthResponse> signUp(@RequestBody @Valid SignUpRequest request) {
+    public ResponseEntity<AuthResponse> signUp(@RequestBody @Valid SignUpRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         log.info("Received signup request for email: {}", request.getEmail());
         AuthResponse response = authService.signUp(request);
+        httpRequest.setAttribute("signedInUser", response.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -41,6 +42,7 @@ public class AuthController {
         );
         log.info("Received login request for email: {} from IP: {}", request.getEmail(), clientIp);
         AuthResponse response = authService.login(request);
+        httpRequest.setAttribute("signedInUser", response.getId());
         return ResponseEntity.ok(response);
     }
 }

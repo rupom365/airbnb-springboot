@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import dev.rupom.project.airbnb.dto.PaymentResponse;
@@ -7,13 +8,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.util.Optional;
 
 @Service
 @Slf4j
 public class PaymentIdempotencyService {
+
+    @Value("${app.redis.enabled:true}")
+    private boolean enabled = true;
 
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
@@ -34,7 +37,7 @@ public class PaymentIdempotencyService {
      * Checks if a payment response is already cached for the given user and idempotency key.
      */
     public Optional<PaymentResponse> getCachedPayment(Long userId, String idempotencyKey) {
-        if (idempotencyKey == null || idempotencyKey.isBlank() || stringRedisTemplate == null) {
+        if (!enabled || idempotencyKey == null || idempotencyKey.isBlank() || stringRedisTemplate == null) {
             return Optional.empty();
         }
 
@@ -57,10 +60,24 @@ public class PaymentIdempotencyService {
      * Caches the completed payment response under the idempotency key for 24 hours.
      */
     public void cachePayment(Long userId, String idempotencyKey, PaymentResponse response) {
-        if (idempotencyKey == null || idempotencyKey.isBlank() || response == null || stringRedisTemplate == null) {
+        if (!enabled || idempotencyKey == null || idempotencyKey.isBlank() || response == null || stringRedisTemplate == null) {
             return;
         }
 
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            writePayment(userId, idempotencyKey, response);
+                        }
+                    });
+        } else {
+            writePayment(userId, idempotencyKey, response);
+        }
+    }
+
+    private void writePayment(Long userId, String idempotencyKey, PaymentResponse response) {
         String key = buildKey(userId, idempotencyKey);
         try {
             String json = objectMapper.writeValueAsString(response);

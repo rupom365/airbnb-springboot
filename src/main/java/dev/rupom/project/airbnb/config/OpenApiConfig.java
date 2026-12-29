@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
         info = @Info(
                 title = "AirBNB Clone Enterprise REST API",
                 version = "1.0.0",
-                description = "Production-grade RESTful API simulating Airbnb with dynamic inventory pricing, " +
+                description = "Stay booking API with simulated payments with dynamic inventory pricing, " +
                         "high-concurrency booking orchestration, 15-minute reservation hold expiration, " +
                         "itemized fee breakdown engine, escrow host payouts, verified-stay reviews with subratings, " +
                         "wishlists, and guest-host threaded messaging.",

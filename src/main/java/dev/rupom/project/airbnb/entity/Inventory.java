@@ -59,6 +59,10 @@ public class Inventory {
     @Builder.Default
     private Boolean closed = false;
 
+    @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long version;
+
     @Column(updatable = false)
     @CreationTimestamp
     private LocalDateTime createdAt;

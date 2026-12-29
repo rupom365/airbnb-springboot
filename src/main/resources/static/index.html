@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Roam · Find a stay</title>
+    <link rel="stylesheet" href="ui/style.css" />
+    <script src="ui/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a class="logo" href="./"
+        ><svg
+          viewBox="0 0 44 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M3 29 17 5q3-5 6 0l17 29M9 35l16-24q3-5 6 0l10 17M6 23q12-4 19 4t14 6"
+          /></svg
+        >roam</a
+      >
+      <nav>
+        <button data-act="home" class="active">Explore</button
+        ><button data-act="saved">Saved</button
+        ><button data-act="trips">Trips</button
+        ><button data-act="inbox">Inbox</button
+        ><button data-act="host" hidden>Hosting</button>
+      </nav>
+      <button id="account" data-act="account">Sign in</button>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <h1>Where to <em>next?</em></h1>
+          <p>Find a place to call your own, wherever you go.</p>
+        </div>
+        <button class="place" data-act="island">
+          <span data-icon="pin"></span> Santorini, Greece
+        </button>
+        <form id="search">
+          <label
+            ><span data-icon="pin"></span>Destination<input
+              name="city"
+              placeholder="Anywhere"
+              list="cities"
+              autocomplete="off" /><datalist id="cities"></datalist
+          ></label>
+          <label
+            ><span data-icon="calendar"></span>Check in<input
+              type="date"
+              required
+              name="checkInDate"
+          /></label>
+          <label
+            ><span data-icon="calendar"></span>Check out<input
+              type="date"
+              required
+              name="checkOutDate"
+          /></label>
+          <label
+            ><span data-icon="people"></span>Guests<select
+              name="guestsCount"
+            ></select
+          ></label>
+          <label>Rooms<select name="roomsCount"></select></label>
+          <button class="primary">
+            <span data-icon="search"></span>Search
+          </button>
+        </form>
+      </section>
+      <div class="row heading">
+        <h2 id="title">Explore stays</h2>
+        <select id="sort" aria-label="Sort stays">
+          <option value="default">Recommended</option>
+          <option value="price">Lowest price</option>
+          <option value="rating">Top rated</option>
+          <option value="instant">Instant booking</option>
+        </select>
+      </div>
+      <section id="results" aria-live="polite">Checking availability…</section>
+    </main>
+    <footer class="row">
+      <span>Roam · Prices in USD</span
+      ><a href="swagger-ui/index.html">API documentation ↗</a>
+    </footer>
+    <dialog>
+      <button class="close" aria-label="Close" data-act="close">×</button>
+      <div id="panel"></div>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

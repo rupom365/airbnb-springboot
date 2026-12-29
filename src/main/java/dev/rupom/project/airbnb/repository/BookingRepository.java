@@ -15,5 +15,5 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByHotelIdOrderByCreatedAtDesc(Long hotelId);
     Optional<Booking> findByIdAndUserId(Long id, Long userId);
     List<Booking> findByStatus(BookingStatus status);
-    List<Booking> findByStatusAndCreatedAtBefore(BookingStatus status, LocalDateTime threshold);
+    List<Booking> findByStatusAndUpdatedAtBefore(BookingStatus status, LocalDateTime threshold);
 }

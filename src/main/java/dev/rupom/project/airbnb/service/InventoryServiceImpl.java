@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.InventoryGenerationRequest;
 import dev.rupom.project.airbnb.dto.InventoryResponse;
 import dev.rupom.project.airbnb.dto.InventoryStatusRequest;
@@ -13,17 +14,16 @@ import dev.rupom.project.airbnb.mapper.InventoryMapper;
 import dev.rupom.project.airbnb.repository.HotelRepository;
 import dev.rupom.project.airbnb.repository.InventoryRepository;
 import dev.rupom.project.airbnb.repository.RoomRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class InventoryServiceImpl implements InventoryService {
@@ -39,6 +39,9 @@ public class InventoryServiceImpl implements InventoryService {
     @Transactional
     @Override
     public void initializeRoomInventory(Room room, LocalDate startDate, LocalDate endDate) {
+        if (java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate) > 730) {
+            throw new BadRequestException("Generate at most two years at a time.");
+        }
         log.info("Initializing inventory for room id: {} between {} and {}", room.getId(), startDate, endDate);
         List<Inventory> inventories = new ArrayList<>();
         LocalDate currentDate = startDate;

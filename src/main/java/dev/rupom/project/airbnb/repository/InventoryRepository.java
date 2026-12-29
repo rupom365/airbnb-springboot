@@ -41,6 +41,9 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
             @Param("endDate") LocalDate endDate
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Inventory> findByRoomIdAndDateGreaterThanEqualOrderByDateAsc(Long roomId, LocalDate date);
+
     void deleteByHotelIdAndDateGreaterThanEqual(Long hotelId, LocalDate date);
 
     void deleteByRoomIdAndDateGreaterThanEqual(Long roomId, LocalDate date);

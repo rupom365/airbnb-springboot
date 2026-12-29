@@ -142,6 +142,8 @@ class PaymentServiceTest {
 
         PaymentResponse cachedResponse = PaymentResponse.builder()
                 .id(1L)
+                .bookingId(100L)
+                .paymentMethod(PaymentMethod.CREDIT_CARD)
                 .transactionId("TXN-CACHED-123")
                 .status(PaymentStatus.CONFIRMED)
                 .price(BigDecimal.valueOf(250.00))

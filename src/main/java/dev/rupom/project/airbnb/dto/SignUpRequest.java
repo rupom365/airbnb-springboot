@@ -1,11 +1,11 @@
 package dev.rupom.project.airbnb.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import dev.rupom.project.airbnb.entity.enums.UserRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
-
 import java.util.Set;
 
 @Getter
@@ -25,5 +25,6 @@ public class SignUpRequest {
     @Size(min = 6, message = "Password must be at least 6 characters")
     private String password;
 
+    @JsonIgnore
     private Set<UserRole> roles;
 }

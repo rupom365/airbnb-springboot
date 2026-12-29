@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.config;
 
+import org.springframework.context.annotation.Profile;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -18,7 +19,6 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
-
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -27,6 +27,12 @@ import java.util.Map;
 @EnableCaching
 @Slf4j
 public class RedisCacheConfig implements CachingConfigurer {
+
+    @Bean
+    @Profile("demo")
+    public org.springframework.cache.CacheManager demoCacheManager() {
+        return new org.springframework.cache.support.NoOpCacheManager();
+    }
 
     public static final String HOTEL_DETAILS_CACHE = "hotelDetails";
     public static final String HOTEL_RATINGS_CACHE = "hotelRatings";
@@ -41,6 +47,7 @@ public class RedisCacheConfig implements CachingConfigurer {
     }
 
     @Bean
+    @Profile("!demo")
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
         log.info("Initializing RedisCacheManager with JSON serialization and custom TTL policies");
 

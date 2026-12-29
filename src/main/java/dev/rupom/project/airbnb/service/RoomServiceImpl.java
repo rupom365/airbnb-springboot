@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.RoomRequest;
 import dev.rupom.project.airbnb.dto.RoomResponse;
 import dev.rupom.project.airbnb.entity.Hotel;
@@ -8,19 +9,19 @@ import dev.rupom.project.airbnb.exception.ResourceNotFoundException;
 import dev.rupom.project.airbnb.mapper.RoomMapper;
 import dev.rupom.project.airbnb.repository.HotelRepository;
 import dev.rupom.project.airbnb.repository.RoomRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDate;
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class RoomServiceImpl implements RoomService {
     private final RoomRepository roomRepository;
+    private final dev.rupom.project.airbnb.repository.InventoryRepository inventoryRepository;
     private final HotelRepository hotelRepository;
     private final RoomMapper mapper;
     private final InventoryService inventoryService;
@@ -73,6 +74,14 @@ public class RoomServiceImpl implements RoomService {
         log.info("Updating room with id: {} for hotel with id: {}", roomId, hotelId);
         isExistByHotelIdAndId(hotelId, roomId);
         Room room = roomRepository.findByHotelIdAndId(hotelId, roomId);
+        var future = inventoryRepository.findByRoomIdAndDateGreaterThanEqualOrderByDateAsc(roomId, LocalDate.now());
+        for (var day : future) {
+            if (day.getBookedCount() > request.getTotalCount()) {
+                throw new dev.rupom.project.airbnb.exception.BadRequestException("Room count is below existing bookings.");
+            }
+            day.setTotalCount(request.getTotalCount());
+            day.setPrice(request.getBasePrice().multiply(day.getSurgeFactor()));
+        }
         mapper.updateRoomFromRequest(request, room);
         Room updatedRoom = roomRepository.save(room);
         log.info("Updated room with id: {} for hotel with id: {}", roomId, hotelId);

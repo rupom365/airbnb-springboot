@@ -39,7 +39,7 @@ public class ReservationExpiryServiceImpl implements ReservationExpiryService {
     @Override
     public int expireStaleReservations() {
         LocalDateTime threshold = LocalDateTime.now().minusMinutes(RESERVATION_HOLD_MINUTES);
-        List<Booking> staleBookings = bookingRepository.findByStatusAndCreatedAtBefore(BookingStatus.RESERVED, threshold);
+        List<Booking> staleBookings = bookingRepository.findByStatusAndUpdatedAtBefore(BookingStatus.RESERVED, threshold);
 
         if (staleBookings.isEmpty()) {
             return 0;
@@ -51,7 +51,7 @@ public class ReservationExpiryServiceImpl implements ReservationExpiryService {
             log.info("Expiring stale reservation hold for booking id: {}", booking.getId());
 
             // Release reserved inventories back to pool
-            List<Inventory> inventories = inventoryRepository.findByRoomIdAndDateRange(
+            List<Inventory> inventories = inventoryRepository.findAndLockByRoomIdAndDateRange(
                     booking.getRoom().getId(), booking.getCheckInDate(), booking.getCheckOutDate()
             );
 

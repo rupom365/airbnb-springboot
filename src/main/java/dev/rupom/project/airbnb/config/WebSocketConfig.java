@@ -59,9 +59,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Register WebSocket endpoint with and without SockJS fallback
-        registry.addEndpoint("/ws")
+        registry.addEndpoint("/api/v1/ws")
                 .withSockJS();
 
-        registry.addEndpoint("/ws");
+        registry.addEndpoint("/api/v1/ws");
     }
 }

@@ -91,7 +91,7 @@ function say(text) {
   timer = setTimeout(() => (notice.hidden = true), 5000);
 }
 async function api(url, method = "GET", body) {
-  const r = await fetch("./" + url, {
+  const r = await fetch("/api/v1/" + url, {
     method,
     headers: {
       ...(user ? { Authorization: "Bearer " + user.token } : {}),

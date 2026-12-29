@@ -23,7 +23,7 @@ The Spring Boot JAR serves the responsive web client and REST API together. The 
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
 ~~~
 
-Open [Roam](http://127.0.0.1:8080/api/v1/). Choose a destination or leave it empty. Select dates, guests and rooms to see available stays. Open a listing for room options and an itemized quote. Nightly rates on the search page exclude fees and reflect all selected rooms.
+Open [Roam](http://127.0.0.1:8080/). The [API index](http://127.0.0.1:8080/api/v1/) links to Swagger and OpenAPI. Choose a destination or leave it empty. Select dates, guests and rooms to see available stays. Open a listing for room options and an itemized quote. Nightly rates on the search page exclude fees and reflect all selected rooms.
 
 - Sign up as a guest or use **guest@airbnb.com** / **guest123**. Reserve, simulate payment, save properties, message hosts, preview cancellation refunds and review completed stays.
 - Use **host@airbnb.com** / **host123** to manage listings, rooms, rates, availability, requests and payouts. Save a draft, add rooms, then publish it in Hosting.

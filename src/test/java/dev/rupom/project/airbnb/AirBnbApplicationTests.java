@@ -29,7 +29,7 @@ class AirBnbApplicationTests {
     private final ObjectMapper json = new ObjectMapper();
 
     private String call(String method, String path, String token, Object body, int expected) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/" + path));
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + (path.startsWith("/") ? path : "/api/v1/" + path)));
         if (token != null) request.header("Authorization", "Bearer " + token);
         if (body != null) request.header("Content-Type", "application/json");
         request.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
@@ -45,11 +45,14 @@ class AirBnbApplicationTests {
 
     @Test
     void servesWebClientAndApiContract() throws Exception {
-        assertTrue(call("GET", "", null, null, 200).contains("ui/app.js"));
+        assertTrue(call("GET", "/", null, null, 200).contains("ui/app.js"));
+        assertTrue(call("GET", "/ui/app.js", null, null, 200).contains("/api/v1/"));
+        var index = json.readTree(call("GET", "", null, null, 200));
+        assertEquals("/api/v1/v3/api-docs", index.get("openapi").asString());
         assertTrue(call("GET", "swagger-ui/index.html", null, null, 200).contains("Swagger UI"));
         var paths = json.readTree(call("GET", "v3/api-docs", null, null, 200)).get("paths");
-        assertTrue(paths.has("/hotels/search"));
-        assertTrue(paths.has("/bookings"));
+        assertTrue(paths.has("/api/v1/hotels/search"));
+        assertTrue(paths.has("/api/v1/bookings"));
         call("GET", "bookings/my-bookings", null, null, 401);
     }
 

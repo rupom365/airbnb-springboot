@@ -37,7 +37,7 @@ Run `./mvnw clean package` or `.\mvnw.cmd clean package`. The tests use an isola
 
 ### PostgreSQL mode
 
-Without the demo profile, provide `DB_PASSWORD` and `JWT_SECRET` (Base64 encoding of at least 32 random bytes). Use a new password and signing key for any environment previously using committed defaults. Rotate or remove legacy sample accounts. Review schema changes on a backup before running against an existing database. Hibernate schema update adds booking and inventory version columns.
+Without the demo profile, provide `DB_PASSWORD` and `JWT_SECRET` (Base64 encoding of at least 32 random bytes). Spring Security JOSE issues and validates the tokens. Sign in again after the upgrade. Use a new password and signing key for any environment previously using committed defaults. Rotate or remove legacy sample accounts. Review schema changes on a backup before running against an existing database. Hibernate schema update adds booking and inventory version columns.
 
 The default PostgreSQL target is AirBNB on localhost:5432 as postgres. Override with Spring datasource environment variables as needed. For local infrastructure, set DB_PASSWORD and run `docker compose up -d`. Redis defaults to localhost:6379. Enable Kafka publishing with `APP_KAFKA_ENABLED=true` and consumers with `KAFKA_LISTENER_AUTO_STARTUP=true` when the broker and topics are ready. Start with `./mvnw spring-boot:run`. Sample seeding is off by default.
 

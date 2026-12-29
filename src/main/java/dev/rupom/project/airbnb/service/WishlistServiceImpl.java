@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.WishlistResponse;
 import dev.rupom.project.airbnb.entity.Hotel;
 import dev.rupom.project.airbnb.entity.User;
@@ -9,15 +10,14 @@ import dev.rupom.project.airbnb.mapper.WishlistMapper;
 import dev.rupom.project.airbnb.repository.HotelRepository;
 import dev.rupom.project.airbnb.repository.UserRepository;
 import dev.rupom.project.airbnb.repository.WishlistRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Optional;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class WishlistServiceImpl implements WishlistService {

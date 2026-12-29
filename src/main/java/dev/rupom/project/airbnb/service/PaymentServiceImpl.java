@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.PaymentRequest;
 import dev.rupom.project.airbnb.dto.PaymentResponse;
 import dev.rupom.project.airbnb.entity.Booking;
@@ -18,15 +19,14 @@ import dev.rupom.project.airbnb.dto.event.PaymentEvent;
 import dev.rupom.project.airbnb.dto.event.PaymentEventType;
 import dev.rupom.project.airbnb.service.kafka.KafkaEventProducer;
 import dev.rupom.project.airbnb.util.SecurityUtils;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.UUID;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class PaymentServiceImpl implements PaymentService {
@@ -57,7 +57,13 @@ public class PaymentServiceImpl implements PaymentService {
             var cached = paymentIdempotencyService.getCachedPayment(userId, idempotencyKey);
             if (cached.isPresent()) {
                 log.info("Idempotent hit: returning cached payment for booking id: {}", request.getBookingId());
-                return cached.get();
+                PaymentResponse previous = cached.get();
+                if (!request.getBookingId().equals(previous.getBookingId())
+                        || request.getAmount().compareTo(previous.getPrice()) != 0
+                        || request.getPaymentMethod() != previous.getPaymentMethod()) {
+                    throw new dev.rupom.project.airbnb.exception.ConflictException("Payment key already used for another request.");
+                }
+                return previous;
             }
         }
 
@@ -74,6 +80,12 @@ public class PaymentServiceImpl implements PaymentService {
             throw new BadRequestException("Booking is already confirmed and paid.");
         }
 
+        if (booking.getStatus() != BookingStatus.RESERVED) {
+            throw new BadRequestException("Wait for the host to accept your request before payment.");
+        }
+        if (booking.getUpdatedAt() != null && booking.getUpdatedAt().plusMinutes(15).isBefore(java.time.LocalDateTime.now())) {
+            throw new BadRequestException("Reservation expired. Please book again.");
+        }
         if (request.getAmount().compareTo(booking.getTotalPrice()) != 0) {
             throw new BadRequestException("Payment amount (" + request.getAmount()
                     + ") must match booking total price (" + booking.getTotalPrice() + ").");
@@ -166,9 +178,9 @@ public class PaymentServiceImpl implements PaymentService {
 
     private void validateBookingAccess(Booking booking, Long userId) {
         boolean isOwner = booking.getUser().getId().equals(userId);
-        boolean isAdminOrManager = SecurityUtils.hasRole("ADMIN") || SecurityUtils.hasRole("MANAGER");
+        boolean isAdmin = SecurityUtils.hasRole("ADMIN");
 
-        if (!isOwner && !isAdminOrManager) {
+        if (!isOwner && !isAdmin) {
             throw new ForbiddenException("You do not have permission to pay or view payment for this booking.");
         }
     }

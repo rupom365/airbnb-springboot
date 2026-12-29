@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.PayoutResponse;
 import dev.rupom.project.airbnb.entity.Booking;
 import dev.rupom.project.airbnb.entity.Payout;
@@ -9,12 +10,10 @@ import dev.rupom.project.airbnb.exception.BadRequestException;
 import dev.rupom.project.airbnb.exception.ResourceNotFoundException;
 import dev.rupom.project.airbnb.mapper.PayoutMapper;
 import dev.rupom.project.airbnb.repository.PayoutRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import dev.rupom.project.airbnb.dto.event.PayoutEvent;
 import dev.rupom.project.airbnb.dto.event.PayoutEventType;
@@ -26,6 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class PayoutServiceImpl implements PayoutService {

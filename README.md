@@ -1,4 +1,4 @@
-# AirBNB Clone (Spring Boot)
+# Roam · Spring Boot stay booking app
 
 ![Java](https://img.shields.io/badge/Java-25-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.0.2-green)
@@ -10,18 +10,47 @@
 ![WebSocket](https://img.shields.io/badge/WebSocket-STOMP-blue)
 ![Actuator](https://img.shields.io/badge/Actuator-Health%20Probes-blue)
 ![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-blue)
-![Tests](https://img.shields.io/badge/Tests-72%20Passed-success)
-![Status](https://img.shields.io/badge/Status-Completed-success)
 
-## Overview
-A production-grade, enterprise backend architecture replicating the core functionalities of Airbnb. Built with modern Java 25 and Spring Boot 4.0.2, this platform powers high-concurrency booking orchestration, dynamic inventory management with surge control, automated 15-minute reservation hold expiration, geospatial map searching (Haversine & viewport bounding box), an itemized fee breakdown engine with escrow host payouts, verified-stay double-blind reviews with subcategory ratings & Guest Favorite badges, wishlists, guest-host threaded messaging, tiered cancellation policy engine, instant-book vs. host-approval workflows, high-speed **Redis in-memory caching** with graceful degradation, an event-driven architecture powered by **Apache Kafka**, and interactive OpenAPI 3 (Swagger UI) documentation.
+## Run locally with Java 25
 
----
+The Spring Boot JAR serves the responsive web client and REST API together. The demo uses an in-memory H2 database, 90 days of sample inventory and a temporary signing key. It listens on loopback. Restarting clears demo changes. Images load from Unsplash.
+
+~~~sh
+# Windows PowerShell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=demo"
+
+# macOS or Linux
+./mvnw spring-boot:run -Dspring-boot.run.profiles=demo
+~~~
+
+Open [Roam](http://127.0.0.1:8080/). The [API index](http://127.0.0.1:8080/api/v1/) links to Swagger and OpenAPI. Choose a destination or leave it empty. Select dates, guests and rooms to see available stays. Open a listing for room options and an itemized quote. Nightly rates on the search page exclude fees and reflect all selected rooms.
+
+- Sign up as a guest or use **guest@airbnb.com** / **guest123**. Reserve, simulate payment, save properties, message hosts, preview cancellation refunds and review completed stays.
+- Use **host@airbnb.com** / **host123** to manage listings, rooms, rates, availability, requests and payouts. Save a draft, add rooms, then publish it in Hosting.
+- Use **admin@airbnb.com** / **admin123** for administrative API examples in Swagger. Public signups always get the guest role. Provision trusted managers and admins separately in persistent installations.
+
+Payments, refunds and payouts are simulations. No funds move. The demo disables Kafka publishing, caching, Redis rate limits and payment response replay. Keep these sample accounts local.
+
+### Tests and packaging
+
+Run `./mvnw clean package` or `.\mvnw.cmd clean package`. The tests use an isolated database. HTTP integration coverage includes Swagger, signup, login, reservations, host approval, simulated payment, messaging and cancellation. Run the packaged demo with `java -jar target/airbnb-0.0.1-SNAPSHOT.jar --spring.profiles.active=demo`. The frontend needs no Node build.
+
+### PostgreSQL mode
+
+Without the demo profile, provide `DB_PASSWORD` and `JWT_SECRET` (Base64 encoding of at least 32 random bytes). Spring Security JOSE issues and validates the tokens. Sign in again after the upgrade. Use a new password and signing key for any environment previously using committed defaults. Rotate or remove legacy sample accounts. Review schema changes on a backup before running against an existing database. Hibernate schema update adds booking and inventory version columns.
+
+The default PostgreSQL target is AirBNB on localhost:5432 as postgres. Override with Spring datasource environment variables as needed. For local infrastructure, set DB_PASSWORD and run `docker compose up -d`. Redis defaults to localhost:6379. Enable Kafka publishing with `APP_KAFKA_ENABLED=true` and consumers with `KAFKA_LISTENER_AUTO_STARTUP=true` when the broker and topics are ready. Start with `./mvnw spring-boot:run`. Sample seeding is off by default.
+
+### API clients
+
+[REST Client](requests.http) and [Postman](postman_collection.json) use relative dates for the demo. Run login requests before protected requests. Search uses GET with required checkInDate, checkOutDate and roomsCount. Use the returned hotel and room IDs for a quote, then the booking's totalPrice for the payment amount.
+
+The [Zermatt photograph](https://unsplash.com/photos/wooden-chalets-nestled-on-a-snowy-mountainside-72ehzxwCZIw) is by Franck Ridel on Unsplash.
 
 ## 🚀 Interactive OpenAPI & Swagger Documentation
 Interactive API documentation is enabled and accessible at:
-- **Swagger UI**: [`http://localhost:8080/api/v1/swagger-ui/index.html`](http://localhost:8080/api/v1/swagger-ui/index.html)
-- **OpenAPI v3 Specification**: [`http://localhost:8080/api/v1/v3/api-docs`](http://localhost:8080/api/v1/v3/api-docs)
+- **Swagger UI**: [`http://localhost:8080/api/v1/swagger-ui/index.html`](http://127.0.0.1:8080/api/v1/swagger-ui/index.html)
+- **OpenAPI v3 Specification**: [`http://localhost:8080/api/v1/v3/api-docs`](http://127.0.0.1:8080/api/v1/v3/api-docs)
 
 > [!NOTE]
 > All secured endpoints can be tested directly from Swagger UI by clicking the **Authorize** button and providing your JWT Bearer token obtained from `/auth/login`.
@@ -252,15 +281,15 @@ The caching tier implements a custom `CacheErrorHandler`. If Redis is offline or
 | Method | Endpoint | Description | Access |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/actuator/health` | Application liveness, readiness, disk, DB & Redis health probes | Public |
-| `GET` | `/actuator/info` | Application metadata and build details | Public |
-| `GET` | `/actuator/metrics` | JVM, HTTP, connection pool, and thread metrics | Public |
+| `GET` | `/actuator/info` | Application metadata and build details | Admin |
+| `GET` | `/actuator/metrics` | JVM, HTTP, connection pool, and thread metrics | Admin |
 
 ---
 
 ## 🛡️ Enterprise Reliability & Security Additions
 
 ### 1. Payment Idempotency Key (`Idempotency-Key` HTTP Header)
-To guarantee zero duplicate charges across network retries, clients can provide a unique UUID in the `Idempotency-Key` header when calling `POST /api/v1/payments/process`.
+With Redis enabled, clients can provide a unique UUID in the `Idempotency-Key` header when calling `POST /api/v1/payments/process`.
 - Backed by Redis (`idempotency:payment:{userId}:{key}`) with a 24-hour TTL.
 - Repeated requests with the identical key immediately return the original, cached `PaymentResponse` without executing redundant charges, updating inventory, or publishing duplicate Kafka events.
 
@@ -272,7 +301,7 @@ Brute-force protection on authentication endpoints:
 - Fails open gracefully if Redis is temporarily unreachable.
 
 ### 3. Turnkey Sample Data Seeder (`DataInitializer`)
-When the database is empty, the turnkey seeder automatically initializes a complete production-style environment:
+With demo seeding enabled, the empty database receives these accounts.
 | Role | Email | Password | Pre-seeded Resources |
 | :--- | :--- | :--- | :--- |
 | **Admin** | `admin@airbnb.com` | `admin123` | Full administrative control, manual payout release, hold sweeping |
@@ -291,57 +320,10 @@ When the database is empty, the turnkey seeder automatically initializes a compl
 * Populates SLF4J `MDC` context (`correlationId`) across all log messages.
 * Echoes `X-Correlation-ID` in HTTP response headers for end-to-end client-server traceability.
 
-### 5. Real-Time STOMP WebSockets for Instant Messaging
-* Configured STOMP message broker over native WebSockets and SockJS fallback at `/ws`.
-* Subscriptions: `/topic/conversations/{conversationId}` for instantaneous multi-device chat synchronization without polling.
-* Automatically broadcasts real-time chat messages when `POST /messages/send` is called alongside Kafka asynchronous email notifications.
+### 5. Messaging
+The web client uses the participant-scoped conversation APIs. Reopen a thread to load new messages.
 
 ### 6. Automated GitHub Actions CI/CD Pipeline
 * Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 * Automated spin-up of **PostgreSQL 17** and **Redis 7** service containers in GitHub runners.
 * Runs full automated test suite on **Java 25 (Temurin)** and publishes the release JAR artifact on every push and pull request.
-
-### 7. Turnkey HTTP & Postman Test Suites
-* **IntelliJ / VS Code REST Client**: [`requests.http`](requests.http) with pre-configured requests and automated JWT token extraction for Guest, Host, and Admin.
-* **Postman Collection v2.1**: [`postman_collection.json`](postman_collection.json) with pre-configured folders, variables, and automated authorization scripts.
-
----
-
-## 💻 Getting Started
-
-### Prerequisites
-* Java 25
-* Maven (or included `./mvnw`)
-* Docker & Docker Compose (or local PostgreSQL, Redis & Kafka)
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/RupomChowdhury/airbnb-springboot.git
-cd airbnb
-```
-
-### 2. Run Infrastructure with Docker Compose
-To start PostgreSQL, Redis, Apache Kafka (KRaft mode), and Kafka UI in containers:
-```bash
-docker compose up -d
-```
-- **PostgreSQL**: Port `5432`
-- **Redis (Cache Tier)**: Port `6379`
-- **Apache Kafka**: Port `9092`
-- **Kafka UI**: [`http://localhost:8085`](http://localhost:8085) (visual topic & message browser)
-
-### 3. Execute Full Test Suite (72 Tests)
-```bash
-./mvnw test
-```
-
-### 4. Run Application
-```bash
-./mvnw spring-boot:run
-```
-The application will boot on port `8080` with context path `/api/v1`.
-
-### 5. Open Swagger UI & Health Probes
-- **Swagger UI**: [`http://localhost:8080/api/v1/swagger-ui/index.html`](http://localhost:8080/api/v1/swagger-ui/index.html)
-- **Actuator Health Check**: [`http://localhost:8080/api/v1/actuator/health`](http://localhost:8080/api/v1/actuator/health)
-- **WebSocket Handshake Endpoint**: `ws://localhost:8080/api/v1/ws`

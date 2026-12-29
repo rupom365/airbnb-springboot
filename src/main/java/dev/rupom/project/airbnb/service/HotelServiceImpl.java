@@ -4,7 +4,6 @@ import dev.rupom.project.airbnb.config.RedisCacheConfig;
 import dev.rupom.project.airbnb.dto.HotelRequest;
 import dev.rupom.project.airbnb.dto.HotelResponse;
 import dev.rupom.project.airbnb.entity.Hotel;
-import dev.rupom.project.airbnb.entity.User;
 import dev.rupom.project.airbnb.exception.ResourceNotFoundException;
 import dev.rupom.project.airbnb.mapper.HotelMapper;
 import dev.rupom.project.airbnb.repository.HotelRepository;
@@ -29,6 +28,7 @@ public class HotelServiceImpl implements HotelService {
     private final HotelRepository hotelRepository;
     private final HotelMapper mapper;
     private final ObjectMapper objectMapper;
+    private final jakarta.validation.Validator validator;
     private final InventoryService inventoryService;
     private final UserRepository userRepository;
     private static final String HOTEL_NOT_FOUND = "Hotel not found.";
@@ -42,16 +42,7 @@ public class HotelServiceImpl implements HotelService {
             hotel.setActive(false);
         }
 
-        try {
-            Long currentUserId = SecurityUtils.getCurrentUserId();
-            if (currentUserId != null) {
-                User owner = userRepository.findById(currentUserId).orElse(null);
-                hotel.setOwner(owner);
-            }
-        } catch (Exception ex) {
-            log.debug("No authenticated user context found when creating hotel: {}", ex.getMessage());
-        }
-
+        hotel.setOwner(userRepository.getReferenceById(SecurityUtils.getCurrentUserId()));
         Hotel savedHotel = hotelRepository.save(hotel);
         log.info("Hotel with id: {} has been created", savedHotel.getId());
         return mapper.toHotelResponse(savedHotel);
@@ -71,7 +62,9 @@ public class HotelServiceImpl implements HotelService {
     @Override
     public List<HotelResponse> getAllHotels() {
         log.info("Getting all hotels");
-        return hotelRepository.findAll()
+        List<Hotel> hotels = SecurityUtils.hasRole("ADMIN")
+                ? hotelRepository.findAll() : hotelRepository.findByOwnerId(SecurityUtils.getCurrentUserId());
+        return hotels
                 .stream()
                 .map(mapper::toHotelResponse)
                 .toList();
@@ -90,7 +83,7 @@ public class HotelServiceImpl implements HotelService {
         hotel.setPhotos(request.getPhotos());
         hotel.setAmenities(request.getAmenities());
         hotel.setContactInfo(request.getContactInfo());
-        hotel.setActive(request.getActive());
+        if (request.getActive() != null) hotel.setActive(request.getActive());
         if (request.getLatitude() != null) hotel.setLatitude(request.getLatitude());
         if (request.getLongitude() != null) hotel.setLongitude(request.getLongitude());
         if (request.getCleaningFee() != null) hotel.setCleaningFee(request.getCleaningFee());
@@ -151,6 +144,16 @@ public class HotelServiceImpl implements HotelService {
     public HotelResponse editHotelDetailsById(Long id, Map<String, Object> updates) {
         log.info("Editing hotel with id: {}", id);
         Hotel hotel = hotelRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(HOTEL_NOT_FOUND));
+        var allowed = java.util.Set.of("name", "city", "latitude", "longitude", "photos", "amenities",
+                "contactInfo", "cleaningFee", "weeklyDiscountPercent", "cancellationPolicy", "instantBookable");
+        if (!allowed.containsAll(updates.keySet())) {
+            throw new dev.rupom.project.airbnb.exception.BadRequestException("Unsupported hotel field.");
+        }
+        HotelRequest request = objectMapper.convertValue(mapper.toHotelResponse(hotel), HotelRequest.class);
+        objectMapper.updateValue(request, updates);
+        if (!validator.validate(request).isEmpty()) {
+            throw new dev.rupom.project.airbnb.exception.BadRequestException("Invalid listing details.");
+        }
         objectMapper.updateValue(hotel, updates);
         log.info("Edited hotel with id: {}", id);
         return mapper.toHotelResponse(hotelRepository.save(hotel));

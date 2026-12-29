@@ -17,7 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 @Service
@@ -35,19 +35,15 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse signUp(SignUpRequest request) {
         log.info("Attempting to register user with email: {}", request.getEmail());
 
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(request.getEmail().toLowerCase(Locale.ROOT))) {
             throw new ConflictException("Email is already registered: " + request.getEmail());
         }
 
-        Set<UserRole> roles = request.getRoles();
-        if (roles == null || roles.isEmpty()) {
-            roles = new HashSet<>();
-            roles.add(UserRole.User);
-        }
+        Set<UserRole> roles = Set.of(UserRole.User);
 
         User user = User.builder()
                 .name(request.getName())
-                .email(request.getEmail().toLowerCase())
+                .email(request.getEmail().toLowerCase(Locale.ROOT))
                 .password(passwordEncoder.encode(request.getPassword()))
                 .roles(roles)
                 .build();
@@ -71,10 +67,10 @@ public class AuthServiceImpl implements AuthService {
         log.info("Attempting login for email: {}", request.getEmail());
 
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail().toLowerCase(), request.getPassword())
+                new UsernamePasswordAuthenticationToken(request.getEmail().toLowerCase(Locale.ROOT), request.getPassword())
         );
 
-        User user = userRepository.findByEmail(request.getEmail().toLowerCase())
+        User user = userRepository.findByEmail(request.getEmail().toLowerCase(Locale.ROOT))
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + request.getEmail()));
 
         String token = jwtService.generateToken(user);

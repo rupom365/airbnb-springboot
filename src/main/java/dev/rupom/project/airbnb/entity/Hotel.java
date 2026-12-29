@@ -32,7 +32,6 @@ public class Hotel {
     private Double latitude;
     private Double longitude;
 
-    @Column(columnDefinition = "TEXT[]")
     private String[] photos;
 
     @Column(updatable = false)
@@ -42,7 +41,6 @@ public class Hotel {
     @UpdateTimestamp
     private LocalDateTime updatedAt;
 
-    @Column(columnDefinition = "TEXT[]")
     private String[] amenities;
 
     private Boolean active;

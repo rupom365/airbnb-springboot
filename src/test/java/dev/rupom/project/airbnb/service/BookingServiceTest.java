@@ -231,7 +231,7 @@ class BookingServiceTest {
         inventory2.setBookedCount(2);
 
         when(bookingRepository.findById(500L)).thenReturn(Optional.of(booking));
-        when(inventoryRepository.findByRoomIdAndDateRange(10L, booking.getCheckInDate(), booking.getCheckOutDate()))
+        when(inventoryRepository.findAndLockByRoomIdAndDateRange(10L, booking.getCheckInDate(), booking.getCheckOutDate()))
                 .thenReturn(List.of(inventory1, inventory2));
         when(pricingService.calculateCancellationRefund(any(), any()))
                 .thenReturn(CancellationRefundResponse.builder()
@@ -297,7 +297,7 @@ class BookingServiceTest {
                 .build();
 
         when(bookingRepository.findById(701L)).thenReturn(Optional.of(requestedBooking));
-        when(inventoryRepository.findByRoomIdAndDateRange(10L, requestedBooking.getCheckInDate(), requestedBooking.getCheckOutDate()))
+        when(inventoryRepository.findAndLockByRoomIdAndDateRange(10L, requestedBooking.getCheckInDate(), requestedBooking.getCheckOutDate()))
                 .thenReturn(List.of(inventory1));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(i -> i.getArgument(0));
         when(bookingMapper.toBookingResponse(any(Booking.class))).thenReturn(BookingResponse.builder()

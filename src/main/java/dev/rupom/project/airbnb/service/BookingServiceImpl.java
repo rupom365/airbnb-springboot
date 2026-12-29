@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.BookingRequest;
 import dev.rupom.project.airbnb.dto.BookingResponse;
 import dev.rupom.project.airbnb.dto.CancellationRefundResponse;
@@ -16,15 +17,12 @@ import dev.rupom.project.airbnb.mapper.BookingMapper;
 import dev.rupom.project.airbnb.repository.*;
 import dev.rupom.project.airbnb.service.kafka.KafkaEventProducer;
 import dev.rupom.project.airbnb.util.SecurityUtils;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
@@ -32,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
@@ -76,7 +75,7 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // Validate guest capacity
-        int totalCapacity = room.getCapacity() * request.getRoomsCount();
+        long totalCapacity = (long) room.getCapacity() * request.getRoomsCount();
         if (totalCapacity < request.getGuests().size()) {
             throw new BadRequestException("Room capacity exceeded. Max capacity for " + request.getRoomsCount()
                     + " rooms is " + totalCapacity + " guests.");
@@ -189,8 +188,12 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Booking is already cancelled.");
         }
 
+        if (booking.getCheckInDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Cannot cancel a stay after check-in day.");
+        }
+
         // Release inventory
-        List<Inventory> inventories = inventoryRepository.findByRoomIdAndDateRange(
+        List<Inventory> inventories = inventoryRepository.findAndLockByRoomIdAndDateRange(
                 booking.getRoom().getId(), booking.getCheckInDate(), booking.getCheckOutDate()
         );
 
@@ -246,6 +249,7 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException(BOOKING_NOT_FOUND));
 
+        if (!hotelId.equals(booking.getHotel().getId())) throw new ResourceNotFoundException(BOOKING_NOT_FOUND);
         validateHostAccess(booking.getHotel(), hostUserId);
 
         if (booking.getStatus() != BookingStatus.REQUESTED) {
@@ -253,7 +257,6 @@ public class BookingServiceImpl implements BookingService {
         }
 
         booking.setStatus(BookingStatus.RESERVED);
-        booking.setCreatedAt(LocalDateTime.now()); // Reset 15-min hold timer
         Booking saved = bookingRepository.save(booking);
 
         log.info("Booking request id: {} accepted. Status moved to RESERVED.", bookingId);
@@ -271,6 +274,7 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException(BOOKING_NOT_FOUND));
 
+        if (!hotelId.equals(booking.getHotel().getId())) throw new ResourceNotFoundException(BOOKING_NOT_FOUND);
         validateHostAccess(booking.getHotel(), hostUserId);
 
         if (booking.getStatus() != BookingStatus.REQUESTED) {
@@ -278,7 +282,7 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // Release inventory held during request
-        List<Inventory> inventories = inventoryRepository.findByRoomIdAndDateRange(
+        List<Inventory> inventories = inventoryRepository.findAndLockByRoomIdAndDateRange(
                 booking.getRoom().getId(), booking.getCheckInDate(), booking.getCheckOutDate()
         );
         for (Inventory inventory : inventories) {
@@ -322,7 +326,7 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private void validateHostAccess(Hotel hotel, Long userId) {
-        boolean isAdmin = SecurityUtils.hasRole("ADMIN") || SecurityUtils.hasRole("MANAGER");
+        boolean isAdmin = SecurityUtils.hasRole("ADMIN");
         boolean isOwner = hotel.getOwner() != null && hotel.getOwner().getId().equals(userId);
         if (!isAdmin && !isOwner) {
             throw new ForbiddenException("You do not have permission to manage booking requests for this hotel.");
@@ -354,10 +358,10 @@ public class BookingServiceImpl implements BookingService {
         Hotel hotel = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException(HOTEL_NOT_FOUND));
 
-        boolean isAdminOrManager = SecurityUtils.hasRole("ADMIN") || SecurityUtils.hasRole("MANAGER");
+        boolean isAdmin = SecurityUtils.hasRole("ADMIN");
         boolean isOwner = hotel.getOwner() != null && hotel.getOwner().getId().equals(userId);
 
-        if (!isAdminOrManager && !isOwner) {
+        if (!isAdmin && !isOwner) {
             throw new ForbiddenException("You do not have permission to view bookings for this hotel.");
         }
 
@@ -381,10 +385,10 @@ public class BookingServiceImpl implements BookingService {
 
     private void validateBookingAccess(Booking booking, Long userId) {
         boolean isOwner = booking.getUser().getId().equals(userId);
-        boolean isAdminOrManager = SecurityUtils.hasRole("ADMIN") || SecurityUtils.hasRole("MANAGER");
+        boolean isAdmin = SecurityUtils.hasRole("ADMIN");
         boolean isHotelOwner = booking.getHotel().getOwner() != null && booking.getHotel().getOwner().getId().equals(userId);
 
-        if (!isOwner && !isAdminOrManager && !isHotelOwner) {
+        if (!isOwner && !isAdmin && !isHotelOwner) {
             throw new ForbiddenException("You do not have permission to access this booking.");
         }
     }

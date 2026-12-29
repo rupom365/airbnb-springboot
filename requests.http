@@ -1,33 +1,16 @@
-### ==============================================================================
-### Airbnb Backend API - Comprehensive HTTP Client Test Suite
-### Compatible with IntelliJ IDEA HTTP Client & VS Code REST Client extension
-### ==============================================================================
+# VS Code REST Client · Start the demo profile first.
+@baseUrl = http://127.0.0.1:8080/api/v1
+@checkIn = {{$datetime "YYYY-MM-DD" 3 d}}
+@checkOut = {{$datetime "YYYY-MM-DD" 6 d}}
 
-@baseUrl = http://localhost:8080/api/v1
+@guestToken = {{guestLogin.response.body.$.token}}
+@hostToken = {{hostLogin.response.body.$.token}}
+@adminToken = {{adminLogin.response.body.$.token}}
+@bookingId = {{reservation.response.body.$.id}}
+@totalPrice = {{reservation.response.body.$.totalPrice}}
 
-### ------------------------------------------------------------------------------
-### 1. Observability & Actuator Health Checks
-### ------------------------------------------------------------------------------
-
-### 1.1 Actuator Health Status (DB, Redis, Disk space)
-GET {{baseUrl}}/actuator/health
-Accept: application/json
-
-### 1.2 Actuator Info
-GET {{baseUrl}}/actuator/info
-Accept: application/json
-
-### 1.3 Actuator Metrics
-GET {{baseUrl}}/actuator/metrics
-Accept: application/json
-
-
-### ------------------------------------------------------------------------------
-### 2. Authentication & Authorization (Pre-Seeded Accounts)
-### ------------------------------------------------------------------------------
-
-### 2.1 Login as Guest (John Doe)
-# @name loginGuest
+### Login as Guest
+# @name guestLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -36,11 +19,8 @@ Content-Type: application/json
   "password": "guest123"
 }
 
-### Capture Guest JWT Token
-@guestToken = {{loginGuest.response.body.token}}
-
-### 2.2 Login as Host (Elena Rostova - Superhost)
-# @name loginHost
+### Login as Host
+# @name hostLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -49,11 +29,8 @@ Content-Type: application/json
   "password": "host123"
 }
 
-### Capture Host JWT Token
-@hostToken = {{loginHost.response.body.token}}
-
-### 2.3 Login as Admin (System Administrator)
-# @name loginAdmin
+### Login as Admin
+# @name adminLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
@@ -62,85 +39,46 @@ Content-Type: application/json
   "password": "admin123"
 }
 
-### Capture Admin JWT Token
-@adminToken = {{loginAdmin.response.body.token}}
+### Health Status
+GET {{baseUrl}}/actuator/health
 
+### Application Info
+GET {{baseUrl}}/actuator/info
+Authorization: Bearer {{adminToken}}
 
-### ------------------------------------------------------------------------------
-### 3. Hotel Browsing, Search & Geospatial Radius Queries
-### ------------------------------------------------------------------------------
+### Application Metrics
+GET {{baseUrl}}/actuator/metrics
+Authorization: Bearer {{adminToken}}
 
-### 3.1 Fetch All Active Hotels (Cached via Redis)
-GET {{baseUrl}}/hotels
-Accept: application/json
+### Search all available stays
+GET {{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1
 
-### 3.2 Search Hotels by City & Date Range
-POST {{baseUrl}}/hotels/search
-Content-Type: application/json
+### Search by City (Paris)
+GET {{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1&city=Paris
 
-{
-  "city": "Paris",
-  "startDate": "2026-11-01",
-  "endDate": "2026-11-05",
-  "roomsCount": 1,
-  "page": 0,
-  "size": 10
-}
+### Geospatial Radius Search (15km of Eiffel Tower)
+GET {{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1&latitude=48.8584&longitude=2.2945&radiusKm=15
 
-### 3.3 Geospatial Haversine Radius Search (Within 15km of Eiffel Tower)
-POST {{baseUrl}}/hotels/search
-Content-Type: application/json
+### Viewport Bounding Box Map Search
+GET {{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1&minLat=48&maxLat=49&minLng=2&maxLng=3
 
-{
-  "latitude": 48.8584,
-  "longitude": 2.2945,
-  "radiusKm": 15.0,
-  "page": 0,
-  "size": 10
-}
-
-### 3.4 Viewport Bounding Box Map Search (Paris Metro Area)
-POST {{baseUrl}}/hotels/search
-Content-Type: application/json
-
-{
-  "minLatitude": 48.8000,
-  "maxLatitude": 48.9000,
-  "minLongitude": 2.2000,
-  "maxLongitude": 2.4000,
-  "page": 0,
-  "size": 10
-}
-
-### 3.5 Fetch Hotel Rating Summary & Guest Favorite Badge
+### Hotel Rating Summary & Guest Favorite
 GET {{baseUrl}}/reviews/hotel/1/summary
-Accept: application/json
 
+### Calculate Price Quote
+GET {{baseUrl}}/hotels/1/rooms/1/pricing?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1
 
-### ------------------------------------------------------------------------------
-### 4. Dynamic Pricing Calculation
-### ------------------------------------------------------------------------------
-
-### 4.1 Calculate Itemized Price Quote (Weekly Discount + Cleaning + Tax)
-GET {{baseUrl}}/hotels/1/calculate-price?checkInDate=2026-11-01&checkOutDate=2026-11-08&roomsCount=1
-Accept: application/json
-
-
-### ------------------------------------------------------------------------------
-### 5. Booking Workflow (15-Minute Reservation Hold)
-### ------------------------------------------------------------------------------
-
-### 5.1 Initiate Booking Hold (Pessimistic Lock & 15-min Expire Hold)
-# @name initiateBooking
-POST {{baseUrl}}/bookings/initiate
+### Initiate Booking (15-min Hold)
+# @name reservation
+POST {{baseUrl}}/bookings
 Authorization: Bearer {{guestToken}}
 Content-Type: application/json
 
 {
   "hotelId": 1,
   "roomId": 1,
-  "checkInDate": "2026-11-10",
-  "checkOutDate": "2026-11-14",
+  "checkInDate": "{{checkIn}}",
+  "checkOutDate": "{{checkOut}}",
   "roomsCount": 1,
   "guests": [
     {
@@ -151,21 +89,11 @@ Content-Type: application/json
   ]
 }
 
-### Capture Created Booking ID & Total Price
-@bookingId = {{initiateBooking.response.body.id}}
-@totalPrice = {{initiateBooking.response.body.totalPrice}}
-
-
-### ------------------------------------------------------------------------------
-### 6. Payment Processing with Idempotency Key
-### ------------------------------------------------------------------------------
-
-### 6.1 Process Payment (Confirm Booking, Release Hold, Schedule Escrow Payout)
-# @name processPayment
+### Process Payment (with Idempotency Key)
 POST {{baseUrl}}/payments/process
 Authorization: Bearer {{guestToken}}
-Idempotency-Key: b3b171bf-5b23-42e7-8b01-8b21c4355a2a
 Content-Type: application/json
+Idempotency-Key: payment-{{bookingId}}
 
 {
   "bookingId": {{bookingId}},
@@ -173,63 +101,39 @@ Content-Type: application/json
   "paymentMethod": "CREDIT_CARD"
 }
 
-### 6.2 Test Idempotency: Re-send with Same Idempotency-Key (Returns Cached Result Instantly)
-POST {{baseUrl}}/payments/process
+### Send Message
+POST {{baseUrl}}/conversations/messages
 Authorization: Bearer {{guestToken}}
-Idempotency-Key: b3b171bf-5b23-42e7-8b01-8b21c4355a2a
 Content-Type: application/json
 
 {
   "bookingId": {{bookingId}},
-  "amount": {{totalPrice}},
-  "paymentMethod": "CREDIT_CARD"
+  "content": "Hi Elena! Looking forward to my stay. Is early check-in possible?"
 }
 
+### Get User Conversations
+GET {{baseUrl}}/conversations
+Authorization: Bearer {{guestToken}}
 
-### ------------------------------------------------------------------------------
-### 7. Verified Reviews & Ratings
-### ------------------------------------------------------------------------------
-
-### 7.1 Fetch Paginated Reviews for Listing
-GET {{baseUrl}}/reviews/hotel/1?page=0&size=10
-Accept: application/json
-
-
-### ------------------------------------------------------------------------------
-### 8. Host Escrow Payouts & Administration
-### ------------------------------------------------------------------------------
-
-### 8.1 Admin: View All Escrow Host Payouts
+### Admin: View Escrow Payouts
 GET {{baseUrl}}/admin/payouts
 Authorization: Bearer {{adminToken}}
-Accept: application/json
 
-### 8.2 Admin: Trigger Daily Escrow Payout Release Sweep
-POST {{baseUrl}}/admin/payouts/process-releases
-Authorization: Bearer {{adminToken}}
-Accept: application/json
-
-### 8.3 Admin: Trigger Manual Sweep of Stale 15-Minute Reservation Holds
+### Admin: Sweep Stale Reservation Holds
 POST {{baseUrl}}/admin/bookings/expire-holds
 Authorization: Bearer {{adminToken}}
-Accept: application/json
 
-
-### ------------------------------------------------------------------------------
-### 9. Threaded Guest-Host Messaging
-### ------------------------------------------------------------------------------
-
-### 9.1 Send Message from Guest to Host (Dispatches Kafka Event + WebSocket push)
-POST {{baseUrl}}/messages/send
+### My trips
+GET {{baseUrl}}/bookings/my-bookings
 Authorization: Bearer {{guestToken}}
-Content-Type: application/json
 
-{
-  "bookingId": 1,
-  "content": "Hi Elena! What is the WiFi password and check-in procedure?"
-}
+### Guest reviews
+GET {{baseUrl}}/hotels/1/reviews
 
-### 9.2 Fetch User Conversations
-GET {{baseUrl}}/messages/conversations
+### Cancellation estimate
+GET {{baseUrl}}/bookings/{{bookingId}}/cancellation-quote
 Authorization: Bearer {{guestToken}}
-Accept: application/json
+
+### Admin payout sweep
+POST {{baseUrl}}/admin/payouts/sweep
+Authorization: Bearer {{adminToken}}

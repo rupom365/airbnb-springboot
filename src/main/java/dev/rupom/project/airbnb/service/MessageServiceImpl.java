@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.dto.ConversationResponse;
 import dev.rupom.project.airbnb.dto.MessageResponse;
 import dev.rupom.project.airbnb.dto.SendMessageRequest;
@@ -15,14 +16,12 @@ import dev.rupom.project.airbnb.repository.BookingRepository;
 import dev.rupom.project.airbnb.repository.ConversationRepository;
 import dev.rupom.project.airbnb.repository.MessageRepository;
 import dev.rupom.project.airbnb.repository.UserRepository;
-import jakarta.transaction.Transactional;
 import dev.rupom.project.airbnb.dto.event.NotificationEvent;
 import dev.rupom.project.airbnb.dto.event.NotificationType;
 import dev.rupom.project.airbnb.service.kafka.KafkaEventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -30,6 +29,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class MessageServiceImpl implements MessageService {

@@ -189,6 +189,8 @@ public class HotelSearchServiceImpl implements HotelSearchService {
         validateDates(checkInDate, checkOutDate);
 
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException(HOTEL_NOT_FOUND));
+        if (Boolean.FALSE.equals(hotel.getActive())) throw new ResourceNotFoundException(HOTEL_NOT_FOUND);
+        if (roomsCount != null && roomsCount < 1) throw new BadRequestException("Select at least one room.");
         Room room = roomRepository.findByHotelIdAndId(hotelId, roomId);
         if (room == null) {
             throw new ResourceNotFoundException(ROOM_NOT_FOUND);

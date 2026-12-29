@@ -61,6 +61,13 @@ public class PricingServiceImpl implements PricingService {
                 ? booking.getHotel().getCancellationPolicy()
                 : dev.rupom.project.airbnb.entity.enums.CancellationPolicy.FLEXIBLE;
 
+        if (booking.getStatus() != null && booking.getStatus() != dev.rupom.project.airbnb.entity.enums.BookingStatus.CONFIRMED) {
+            return dev.rupom.project.airbnb.dto.CancellationRefundResponse.builder()
+                    .bookingId(booking.getId()).cancellationPolicy(policy)
+                    .totalPaid(BigDecimal.ZERO).refundAmount(BigDecimal.ZERO).penaltyAmount(BigDecimal.ZERO)
+                    .hostPayoutAmount(BigDecimal.ZERO).explanation("No payment to refund.").build();
+        }
+
         LocalDate checkIn = booking.getCheckInDate();
         long daysUntilCheckIn = java.time.temporal.ChronoUnit.DAYS.between(cancellationDate, checkIn);
 

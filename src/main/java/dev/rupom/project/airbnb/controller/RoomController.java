@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import dev.rupom.project.airbnb.dto.RoomRequest;
 import dev.rupom.project.airbnb.dto.RoomResponse;
 import dev.rupom.project.airbnb.service.RoomService;
@@ -9,9 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
+@PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#hotelId, principal.id)")
 @RestController
 @RequestMapping("/admin/hotels/{hotelId}/rooms")
 @RequiredArgsConstructor

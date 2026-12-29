@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.controller;
 
+import org.springdoc.core.annotations.ParameterObject;
 import dev.rupom.project.airbnb.dto.HotelPriceQuoteResponse;
 import dev.rupom.project.airbnb.dto.HotelResponse;
 import dev.rupom.project.airbnb.dto.HotelSearchRequest;
@@ -11,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.time.LocalDate;
 import java.util.List;
 
@@ -24,7 +24,7 @@ public class HotelBrowseController {
     private final HotelSearchService hotelSearchService;
 
     @GetMapping("/search")
-    public ResponseEntity<List<HotelSearchResponse>> searchHotels(@ModelAttribute @Valid HotelSearchRequest request) {
+    public ResponseEntity<List<HotelSearchResponse>> searchHotels(@ParameterObject @ModelAttribute @Valid HotelSearchRequest request) {
         log.info("Searching hotels for city: {}, checkIn: {}, checkOut: {}",
                 request.getCity(), request.getCheckInDate(), request.getCheckOutDate());
         return ResponseEntity.ok(hotelSearchService.searchHotels(request));

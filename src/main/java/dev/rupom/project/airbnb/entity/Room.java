@@ -32,10 +32,8 @@ public class Room {
     @Column(precision = 10, scale = 2, nullable = false)
     private BigDecimal basePrice;
 
-    @Column(columnDefinition = "TEXT[]")
     private String[] amenities;
 
-    @Column(columnDefinition = "TEXT[]")
     private String[] photos;
 
     @Column(nullable = false)

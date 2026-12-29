@@ -33,47 +33,6 @@
   ],
   "item": [
     {
-      "name": "1. Observability & Actuator",
-      "item": [
-        {
-          "name": "Health Status",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/actuator/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["actuator", "health"]
-            }
-          }
-        },
-        {
-          "name": "Application Info",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/actuator/info",
-              "host": ["{{baseUrl}}"],
-              "path": ["actuator", "info"]
-            }
-          }
-        },
-        {
-          "name": "Application Metrics",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/actuator/metrics",
-              "host": ["{{baseUrl}}"],
-              "path": ["actuator", "metrics"]
-            }
-          }
-        }
-      ]
-    },
-    {
       "name": "2. Authentication",
       "item": [
         {
@@ -107,8 +66,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -143,8 +107,13 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             }
           }
         },
@@ -179,8 +148,89 @@
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Observability & Actuator",
+      "item": [
+        {
+          "name": "Health Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Application Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Application Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -190,78 +240,35 @@
       "name": "3. Hotels & Geospatial Search",
       "item": [
         {
-          "name": "List All Active Hotels (Redis Cached)",
+          "name": "Search all available stays",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/hotels",
-              "host": ["{{baseUrl}}"],
-              "path": ["hotels"]
-            }
+            "url": "{{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1"
           }
         },
         {
           "name": "Search by City (Paris)",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"city\": \"Paris\",\n  \"startDate\": \"2026-11-01\",\n  \"endDate\": \"2026-11-05\",\n  \"roomsCount\": 1,\n  \"page\": 0,\n  \"size\": 10\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/hotels/search",
-              "host": ["{{baseUrl}}"],
-              "path": ["hotels", "search"]
-            }
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1&city=Paris"
           }
         },
         {
           "name": "Geospatial Radius Search (15km of Eiffel Tower)",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 48.8584,\n  \"longitude\": 2.2945,\n  \"radiusKm\": 15.0,\n  \"page\": 0,\n  \"size\": 10\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/hotels/search",
-              "host": ["{{baseUrl}}"],
-              "path": ["hotels", "search"]
-            }
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1&latitude=48.8584&longitude=2.2945&radiusKm=15"
           }
         },
         {
           "name": "Viewport Bounding Box Map Search",
           "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"minLatitude\": 48.8000,\n  \"maxLatitude\": 48.9000,\n  \"minLongitude\": 2.2000,\n  \"maxLongitude\": 2.4000,\n  \"page\": 0,\n  \"size\": 10\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/hotels/search",
-              "host": ["{{baseUrl}}"],
-              "path": ["hotels", "search"]
-            }
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/hotels/search?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1&minLat=48&maxLat=49&minLng=2&maxLng=3"
           }
         },
         {
@@ -271,8 +278,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/reviews/hotel/1/summary",
-              "host": ["{{baseUrl}}"],
-              "path": ["reviews", "hotel", "1", "summary"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reviews",
+                "hotel",
+                "1",
+                "summary"
+              ]
             }
           }
         }
@@ -286,16 +300,7 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/hotels/1/calculate-price?checkInDate=2026-11-01&checkOutDate=2026-11-08&roomsCount=1",
-              "host": ["{{baseUrl}}"],
-              "path": ["hotels", "1", "calculate-price"],
-              "query": [
-                { "key": "checkInDate", "value": "2026-11-01" },
-                { "key": "checkOutDate", "value": "2026-11-08" },
-                { "key": "roomsCount", "value": "1" }
-              ]
-            }
+            "url": "{{baseUrl}}/hotels/1/rooms/1/pricing?checkInDate={{checkIn}}&checkOutDate={{checkOut}}&roomsCount=1"
           }
         },
         {
@@ -307,6 +312,7 @@
                 "exec": [
                   "var jsonData = pm.response.json();",
                   "if (jsonData.id) {",
+                  "    pm.collectionVariables.set('totalPrice', jsonData.totalPrice);",
                   "    pm.collectionVariables.set('bookingId', jsonData.id);",
                   "}"
                 ],
@@ -317,19 +323,26 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{guestToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hotelId\": 1,\n  \"roomId\": 1,\n  \"checkInDate\": \"2026-11-10\",\n  \"checkOutDate\": \"2026-11-14\",\n  \"roomsCount\": 1,\n  \"guests\": [\n    {\n      \"name\": \"John Doe\",\n      \"gender\": \"MALE\",\n      \"age\": 30\n    }\n  ]\n}"
+              "raw": "{\n  \"hotelId\": 1,\n  \"roomId\": 1,\n  \"checkInDate\": \"{{checkIn}}\",\n  \"checkOutDate\": \"{{checkOut}}\",\n  \"roomsCount\": 1,\n  \"guests\": [\n    {\n      \"name\": \"John Doe\",\n      \"gender\": \"MALE\",\n      \"age\": 30\n    }\n  ]\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/bookings/initiate",
-              "host": ["{{baseUrl}}"],
-              "path": ["bookings", "initiate"]
-            }
+            "url": "{{baseUrl}}/bookings"
           }
         },
         {
@@ -337,21 +350,38 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{guestToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
-              { "key": "Idempotency-Key", "value": "b3b171bf-5b23-42e7-8b01-8b21c4355a2a" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "payment-{{bookingId}}"
+              }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bookingId\": {{bookingId}},\n  \"amount\": 1280.00,\n  \"paymentMethod\": \"CREDIT_CARD\"\n}"
+              "raw": "{\n  \"bookingId\": {{bookingId}},\n  \"amount\": {{totalPrice}},\n  \"paymentMethod\": \"CREDIT_CARD\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/payments/process",
-              "host": ["{{baseUrl}}"],
-              "path": ["payments", "process"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payments",
+                "process"
+              ]
             }
           }
         }
@@ -365,19 +395,26 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{guestToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"bookingId\": 1,\n  \"content\": \"Hi Elena! Looking forward to my stay. Is early check-in possible?\"\n}"
+              "raw": "{\n  \"bookingId\": {{bookingId}},\n  \"content\": \"Hi Elena! Looking forward to my stay. Is early check-in possible?\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/messages/send",
-              "host": ["{{baseUrl}}"],
-              "path": ["messages", "send"]
-            }
+            "url": "{{baseUrl}}/conversations/messages"
           }
         },
         {
@@ -385,15 +422,17 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{guestToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guestToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/messages/conversations",
-              "host": ["{{baseUrl}}"],
-              "path": ["messages", "conversations"]
-            }
+            "url": "{{baseUrl}}/conversations"
           }
         }
       ]
@@ -406,14 +445,25 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/admin/payouts",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "payouts"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "payouts"
+              ]
             }
           }
         },
@@ -422,18 +472,43 @@
           "request": {
             "auth": {
               "type": "bearer",
-              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             },
             "method": "POST",
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/admin/bookings/expire-holds",
-              "host": ["{{baseUrl}}"],
-              "path": ["admin", "bookings", "expire-holds"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "bookings",
+                "expire-holds"
+              ]
             }
           }
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0,10);",
+          "pm.variables.set('checkIn', day(3));",
+          "pm.variables.set('checkOut', day(6));"
+        ]
+      }
     }
   ]
 }

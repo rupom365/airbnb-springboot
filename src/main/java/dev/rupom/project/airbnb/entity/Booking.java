@@ -88,6 +88,10 @@ public class Booking {
     @JoinColumn(name = "payment_id")
     private Payment payment;
 
+    @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long version;
+
     @Column(updatable = false)
     @CreationTimestamp
     private LocalDateTime createdAt;

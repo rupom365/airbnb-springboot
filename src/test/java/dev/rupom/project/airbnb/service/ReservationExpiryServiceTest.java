@@ -74,9 +74,9 @@ class ReservationExpiryServiceTest {
 
     @Test
     void expireStaleReservations_expiresBookingAndReleasesInventory() {
-        when(bookingRepository.findByStatusAndCreatedAtBefore(eq(BookingStatus.RESERVED), any(LocalDateTime.class)))
+        when(bookingRepository.findByStatusAndUpdatedAtBefore(eq(BookingStatus.RESERVED), any(LocalDateTime.class)))
                 .thenReturn(List.of(staleBooking));
-        when(inventoryRepository.findByRoomIdAndDateRange(10L, staleBooking.getCheckInDate(), staleBooking.getCheckOutDate()))
+        when(inventoryRepository.findAndLockByRoomIdAndDateRange(10L, staleBooking.getCheckInDate(), staleBooking.getCheckOutDate()))
                 .thenReturn(List.of(inventory));
 
         int expiredCount = reservationExpiryService.expireStaleReservations();
@@ -91,7 +91,7 @@ class ReservationExpiryServiceTest {
 
     @Test
     void expireStaleReservations_noStaleBookings_returnsZero() {
-        when(bookingRepository.findByStatusAndCreatedAtBefore(eq(BookingStatus.RESERVED), any(LocalDateTime.class)))
+        when(bookingRepository.findByStatusAndUpdatedAtBefore(eq(BookingStatus.RESERVED), any(LocalDateTime.class)))
                 .thenReturn(List.of());
 
         int expiredCount = reservationExpiryService.expireStaleReservations();

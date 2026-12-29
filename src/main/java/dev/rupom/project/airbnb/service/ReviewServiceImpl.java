@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service;
 
+import org.springframework.transaction.annotation.Transactional;
 import dev.rupom.project.airbnb.config.RedisCacheConfig;
 import dev.rupom.project.airbnb.dto.RatingSummaryResponse;
 import dev.rupom.project.airbnb.dto.ReviewRequest;
@@ -18,17 +19,16 @@ import dev.rupom.project.airbnb.repository.BookingRepository;
 import dev.rupom.project.airbnb.repository.HotelRepository;
 import dev.rupom.project.airbnb.repository.ReviewRepository;
 import dev.rupom.project.airbnb.repository.UserRepository;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 @Slf4j
 @RequiredArgsConstructor
 public class ReviewServiceImpl implements ReviewService {
@@ -63,6 +63,9 @@ public class ReviewServiceImpl implements ReviewService {
             throw new BadRequestException("You can only review confirmed bookings.");
         }
 
+        if (booking.getCheckOutDate().isAfter(java.time.LocalDate.now())) {
+            throw new BadRequestException("Reviews are available after checkout.");
+        }
         if (reviewRepository.existsByBookingIdAndUserId(request.getBookingId(), userId)) {
             throw new ConflictException("You have already submitted a review for this booking.");
         }

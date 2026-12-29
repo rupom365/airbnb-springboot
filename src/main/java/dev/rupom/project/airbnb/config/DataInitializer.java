@@ -21,7 +21,7 @@ import java.util.Set;
 @Component
 @Slf4j
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "app.data-initializer.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "app.data-initializer.enabled", havingValue = "true")
 public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
@@ -117,7 +117,7 @@ public class DataInitializer implements CommandLineRunner {
 
         room1 = roomRepository.save(room1);
         room2 = roomRepository.save(room2);
-        hotel1.setRooms(List.of(room1, room2));
+        hotel1.getRooms().addAll(List.of(room1, room2));
 
         // 3. Hotel 2: Santorini Cliffside Villa
         Hotel hotel2 = Hotel.builder()
@@ -131,7 +131,7 @@ public class DataInitializer implements CommandLineRunner {
                 .instantBookable(true)
                 .active(true)
                 .amenities(new String[]{"Infinity Pool", "Sea View", "Sunset Terrace", "Breakfast Included", "WiFi"})
-                .photos(new String[]{"https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff"})
+                .photos(new String[]{"https://images.unsplash.com/photo-1512917774080-9991f1c4c750"})
                 .contactInfo(ContactInfo.builder()
                         .completeAddress("Oia Caldera Walk, 84702 Santorini, Greece")
                         .location("Oia Cliffside")
@@ -152,7 +152,7 @@ public class DataInitializer implements CommandLineRunner {
                 .photos(new String[]{"https://images.unsplash.com/photo-1512917774080-9991f1c4c750"})
                 .build();
         room3 = roomRepository.save(room3);
-        hotel2.setRooms(List.of(room3));
+        hotel2.getRooms().addAll(List.of(room3));
 
         // 4. Hotel 3: Zermatt Alpine Chalet
         Hotel hotel3 = Hotel.builder()
@@ -166,7 +166,7 @@ public class DataInitializer implements CommandLineRunner {
                 .instantBookable(true)
                 .active(true)
                 .amenities(new String[]{"Ski-in / Ski-out", "Fireplace", "Hot Tub", "Sauna", "Mountain View"})
-                .photos(new String[]{"https://images.unsplash.com/photo-1502784444187-359ac186c5bb"})
+                .photos(new String[]{"https://images.unsplash.com/photo-1769029299328-31fa8472ef67"})
                 .contactInfo(ContactInfo.builder()
                         .completeAddress("Bahnhofstrasse 12, 3920 Zermatt, Switzerland")
                         .location("Zermatt Village")
@@ -184,10 +184,10 @@ public class DataInitializer implements CommandLineRunner {
                 .capacity(6)
                 .totalCount(2)
                 .amenities(new String[]{"Wood Fireplace", "Cedar Sauna", "Panoramic Balcony"})
-                .photos(new String[]{"https://images.unsplash.com/photo-1542314831-068cd1dbfeeb"})
+                .photos(new String[]{"https://images.unsplash.com/photo-1769029299328-31fa8472ef67"})
                 .build();
         room4 = roomRepository.save(room4);
-        hotel3.setRooms(List.of(room4));
+        hotel3.getRooms().addAll(List.of(room4));
 
         log.info("Seeded 3 scenic hotels (Paris, Santorini, Zermatt) with luxury rooms");
 

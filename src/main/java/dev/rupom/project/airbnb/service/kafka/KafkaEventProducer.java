@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.service.kafka;
 
+import org.springframework.beans.factory.annotation.Value;
 import dev.rupom.project.airbnb.config.KafkaConfig;
 import dev.rupom.project.airbnb.dto.event.BookingEvent;
 import dev.rupom.project.airbnb.dto.event.NotificationEvent;
@@ -10,7 +11,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.stereotype.Service;
-
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -18,6 +18,9 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j
 @RequiredArgsConstructor
 public class KafkaEventProducer {
+
+    @Value("${app.kafka.enabled:false}")
+    private boolean enabled = true;
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
@@ -50,6 +53,7 @@ public class KafkaEventProducer {
     }
 
     private void sendSafely(String topic, String key, Object payload) {
+        if (!enabled) return;
         try {
             CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(topic, key, payload);
             future.whenComplete((result, ex) -> {

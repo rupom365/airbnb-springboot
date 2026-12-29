@@ -1,5 +1,6 @@
 package dev.rupom.project.airbnb.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import dev.rupom.project.airbnb.dto.HotelRequest;
 import dev.rupom.project.airbnb.dto.HotelResponse;
 import dev.rupom.project.airbnb.service.HotelService;
@@ -9,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +26,7 @@ public class HotelController {
         HotelResponse hotelResponse = hotelService.createNewHotel(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(hotelResponse);
     }
+    @PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#id, principal.id)")
     @GetMapping("/{id}")
     public ResponseEntity<HotelResponse> getHotelById(@PathVariable Long id){
         log.info("Attempting to get hotel with id: {}",id);
@@ -35,24 +36,29 @@ public class HotelController {
     public ResponseEntity<List<HotelResponse>> getAllHotels(){
         return ResponseEntity.ok(hotelService.getAllHotels());
     }
+    @PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#id, principal.id)")
     @PutMapping(path = "/{id}")
-    public ResponseEntity<HotelResponse> updateHotelById(@PathVariable Long id, @RequestBody HotelRequest request){
+    public ResponseEntity<HotelResponse> updateHotelById(@PathVariable Long id, @RequestBody @Valid HotelRequest request){
         log.info("Attempting to update hotel with id: {}",id);
         return ResponseEntity.ok(hotelService.updateHotelById(id, request));
     }
+    @PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#id, principal.id)")
     @DeleteMapping(path = "/{id}")
     public ResponseEntity<Boolean> deleteHotelById(@PathVariable Long id){
         log.info("Attempting to delete hotel with id: {}",id);
         return ResponseEntity.ok(hotelService.deleteHotelById(id));
     }
+    @PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#id, principal.id)")
     @PatchMapping(path = "activate/{id}")
     public ResponseEntity<Boolean> activeHotelById(@PathVariable Long id){
         return ResponseEntity.ok(hotelService.activateHotelById(id));
     }
+    @PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#id, principal.id)")
     @PatchMapping(path = "/deactivate/{id}")
     public ResponseEntity<Boolean> deactivateHotelById(@PathVariable Long id){
         return ResponseEntity.ok(hotelService.deactivateHotelById(id));
     }
+    @PreAuthorize("hasRole('ADMIN') or @hotelRepository.existsByIdAndOwnerId(#id, principal.id)")
     @PatchMapping(path = "/{id}")
     public ResponseEntity<HotelResponse> editHotelById(@PathVariable Long id, @RequestBody Map<String,Object> updates){
         return ResponseEntity.ok(hotelService.editHotelDetailsById(id, updates));

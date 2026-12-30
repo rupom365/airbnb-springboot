@@ -181,7 +181,34 @@ const destinations = [
   ["Paris, France", "1502602898657-3e91760cbb34"],
   ["Zermatt, Switzerland", "1769029299328-31fa8472ef67"],
 ];
+const destinationImage = (i) =>
+  `https://images.unsplash.com/photo-${destinations[i][1]}?${i === 0 ? "w=1920&q=85" : "w=1000&q=80"}`;
 let slide = 0;
+function previewSlide(index) {
+  slide = index;
+  const [name] = destinations[slide];
+  $("#destination").textContent = name;
+  $(".hero").style.setProperty("--scene", `url("${destinationImage(index)}")`);
+  document
+    .querySelectorAll(".previews button")
+    .forEach((b, i) => b.setAttribute("aria-pressed", i === slide));
+}
+$(".previews").innerHTML = destinations
+  .map(
+    ([name], i) =>
+      `<button aria-label="Preview ${name}" data-act="preview" data-id="${i}"><img alt="" src="${destinationImage(i)}"></button>`,
+  )
+  .join("");
+previewSlide(0);
+async function exploreDestination(index) {
+  workspace.leave();
+  reset();
+  previewSlide(index);
+  fields.city.value = destinations[index][0].split(",")[0];
+  view = "home";
+  await search();
+  $(".heading").scrollIntoView();
+}
 const compare = new Set();
 function amenities(h) {
   return [
@@ -204,6 +231,14 @@ function clearFilters() {
 for (const selector of ["#limit", "#amenity", "#instantOnly"])
   $(selector).oninput = render;
 function render() {
+  if (query) {
+    const nights = Math.round(
+      (Date.parse(query.checkOutDate) - Date.parse(query.checkInDate)) /
+        86400000,
+    );
+    $("#tripLength").textContent =
+      `${nights} night${nights === 1 ? "" : "s"}  /  ${query.guestsCount} guest${+query.guestsCount === 1 ? "" : "s"}`;
+  }
   let list = hotels.filter(
     (h) =>
       (!$("#limit").value || h.minPricePerNight <= +$("#limit").value) &&
@@ -248,7 +283,7 @@ function render() {
 function login(signup = false) {
   show(
     signup ? "Create account" : "Welcome back",
-    `<form id="login">${signup ? '<label>Name<input name="name" required autocomplete="name"></label>' : ""}<label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" minlength="6" required autocomplete="${signup ? "new" : "current"}-password"></label><button class="primary">${signup ? "Create account" : "Sign in"}</button></form>${btn(signup ? "login" : "signup", signup ? "Already registered? Sign in" : "Create an account")}`,
+    `<div class="loginCover"><span>roam</span></div><form id="login">${signup ? '<label>Name<input name="name" required autocomplete="name"></label>' : ""}<label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" minlength="6" required autocomplete="${signup ? "new" : "current"}-password"></label><button class="primary">${signup ? "Create account" : "Sign in"}</button></form>${btn(signup ? "login" : "signup", signup ? "Already registered? Sign in" : "Create an account")}`,
   );
 }
 async function stay(id, roomId) {
@@ -385,19 +420,16 @@ async function action(a, key = "", room) {
       $(".details .photo img").src =
         document.querySelectorAll(".gallery img")[id].src;
       return;
+    case "preview":
+      return previewSlide(id);
+    case "discover":
+      return exploreDestination(id);
     case "previous":
-    case "next": {
-      slide =
+    case "next":
+      return previewSlide(
         (slide + (a === "next" ? 1 : destinations.length - 1)) %
-        destinations.length;
-      const [name, img] = destinations[slide];
-      $("#destination").textContent = name;
-      $(".hero").style.setProperty(
-        "--scene",
-        `url("https://images.unsplash.com/photo-${img}?w=1920&q=85")`,
+          destinations.length,
       );
-      return;
-    }
     case "refine":
       $("#refinements").hidden = !$("#refinements").hidden;
       return;
@@ -429,7 +461,8 @@ async function action(a, key = "", room) {
     case "island":
       fields.city.value = destinations[slide][0].split(",")[0];
       view = "home";
-      return search();
+      await search();
+      return $(".heading").scrollIntoView();
     case "saved":
       workspace.leave();
       saved = await api("wishlists");
@@ -546,7 +579,8 @@ async function submit(f) {
   switch (f.id) {
     case "search":
       view = "home";
-      return search();
+      await search();
+      return $(".heading").scrollIntoView();
     case "login": {
       auth(await api(v.name ? "auth/signup" : "auth/login", "POST", v));
       dialog.close();

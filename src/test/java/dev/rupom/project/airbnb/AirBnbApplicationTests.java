@@ -168,7 +168,9 @@ class AirBnbApplicationTests {
     void onlyAdminsManagePeopleAndDatabaseActivity() throws Exception {
         String host = login("host");
         String admin = login("admin");
-        for (String path : List.of("admin/accounts", "admin/operations/database", "admin/operations/audit")) {
+        assertEquals(2, json.readTree(call("GET", "admin/accounts?size=2", admin, null, 200)).get("items").size());
+        assertEquals(1, json.readTree(call("GET", "admin/accounts?role=Admin", admin, null, 200)).get("total").asInt());
+        for (String path : List.of("admin/accounts", "admin/operations/activity-mix", "admin/operations/database", "admin/operations/audit")) {
             call("GET", path, host, null, 403);
             call("GET", path, admin, null, 200);
         }

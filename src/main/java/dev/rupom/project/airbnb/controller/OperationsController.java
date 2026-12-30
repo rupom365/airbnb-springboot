@@ -114,6 +114,12 @@ public class OperationsController {
     public record Overview(List<BookingRepository.Summary> totals, List<BookingRepository.Day> arrivals,
                            LocalDate today, Long applications) {}
 
+    @GetMapping("/activity-mix")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<AuditRepository.Volume> activityMix() {
+        return audit.volume(java.time.Instant.now().minus(java.time.Duration.ofDays(7)));
+    }
+
     @GetMapping("/overview")
     public Overview overview() {
         Long owner = owner();
@@ -135,9 +141,10 @@ public class OperationsController {
     public ResultPage<Reservation> ledger(@RequestParam(required = false) BookingStatus status,
                                          @RequestParam(required = false) Long hotel,
                                          @RequestParam(defaultValue = "") String term,
+                                         @RequestParam(defaultValue = "12") int size,
                                          @RequestParam(defaultValue = "0") int page) {
         return ResultPage.from(bookings.ledger(owner(), hotel, status, term.strip(),
-                PageRequest.of(Math.max(0, page), 12)).map(Reservation::of));
+                PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100))).map(Reservation::of));
     }
 
     @GetMapping("/audit")

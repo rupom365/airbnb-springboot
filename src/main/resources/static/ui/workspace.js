@@ -27,6 +27,15 @@ const workspace = (() => {
     hosting: "Become a host",
   };
   const marks = {
+    help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1",
+    shield: "M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6",
+    lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3",
+    right: "M9 5l7 7-7 7",
+    logout: "M10 4H4v16h6M9 12h12m-5-5 5 5-5 5",
+    compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 6-6 3 3-6z",
+    panels: "M3 4h18v16H3zM9 4v16",
+    lines: "M3 6h18M3 12h18M3 18h18",
+    reload: "M20 10a8 8 0 1 0-1 7M20 4v6h-6",
     notifications: "M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 3 4 0",
     profile: "M17 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M3 22v-2a9 6 0 0 1 18 0v2",
     queue: "M4 5h16v15H4zM7 10l2 2 6-6M8 16h8",
@@ -77,7 +86,7 @@ const workspace = (() => {
       ? empty(none)
       : `<div class="scroll-table" tabindex="0"><table><thead><tr>${head.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
   const stats = (items) =>
-    `<div class="figures">${items.map(([name, value]) => `<div><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`).join("")}</div>`;
+    `<div class="figures">${items.map(([name, value], i) => `<div><small>${icon((role === "Admin" && page === "overview" ? ["accounts", "properties", "queue", "audit"] : ["reports", "calendar", "reservations", "queue"])[i] || "overview")} ${esc(name)}</small><strong>${esc(value)}</strong></div>`).join("")}</div>`;
   const pager = (r) =>
     `<div class="paging"><span>${r.total} records</span>${r.page > 0 ? control("page", "Previous", r.page - 1) : ""}<span>${r.page + 1} / ${r.pages || 1}</span>${r.page + 1 < r.pages ? control("page", "Next", r.page + 1) : ""}</div>`;
   const pick = (key, label, items) =>
@@ -174,6 +183,15 @@ const workspace = (() => {
       el.hidden = !count;
     });
   }
+  function connection(ok) {
+    const indicator = root.querySelector(".connection");
+    if (!indicator) return;
+    indicator.classList.toggle("online", ok);
+    indicator.textContent = ok ? "Connected" : "Reconnecting";
+    indicator.title = ok
+      ? "Notifications checked at " + new Date().toLocaleTimeString()
+      : "Notification check failed. Retrying every 15 seconds.";
+  }
   async function syncInbox() {
     if (!user || document.hidden) return;
     const account = user.id,
@@ -187,10 +205,11 @@ const workspace = (() => {
         if (!root.hidden && page === "notifications" && !dialog.open)
           guard(() => open(page, filter));
       }
+      connection(true);
       lastAccount = account;
       paintCount(n);
     } catch {
-      /* A transient polling failure must not interrupt an active form. */
+      if (seq === pollVersion && account === user?.id) connection(false);
     }
   }
   setInterval(syncInbox, 15000);
@@ -230,10 +249,11 @@ const workspace = (() => {
     );
   }
   async function adminOverview() {
-    const [db, users, events] = await Promise.all([
+    const [db, users, events, mix] = await Promise.all([
       api(ops + "database"),
       api("admin/accounts?pending=true"),
       api(ops + "audit"),
+      api(ops + "activity-mix"),
     ]);
     return (
       stats([
@@ -242,7 +262,7 @@ const workspace = (() => {
         ["Hosting requests", users.total],
         ["Audit events", db.rows["Audit events"]],
       ]) +
-      `<div class="split">${block(
+      `<div class="split analytics">${activityMix(mix)}${block(
         title(
           "Hosting applications",
           control("applications", "Review all", "", "plain"),
@@ -257,7 +277,7 @@ const workspace = (() => {
           title("Database connection", jump("database", "Inspect →")) +
           `<div class="feedrow"><span>${icon("database")}</span><div><b>${esc(db.engine)} · ${esc(db.storage)}</b><small>${db.connected ? "Connected" : "Unavailable"}</small></div></div>`,
       )}
- ${block(
+ </div>${block(
    title("Recent activity", jump("audit", "Full log →")) +
      events.items
        .slice(0, 5)
@@ -266,7 +286,7 @@ const workspace = (() => {
            `<div class="feedrow"><span>${icon("audit")}</span><div><b>${esc(e.category)} · ${esc(e.action)}</b><small>${stamp(e.occurredAt)} · ${e.status || "Recorded"}</small></div>${control("trace", "Trace", e.requestId, "plain")}</div>`,
        )
        .join(""),
- )}</div>`
+ )}`
     );
   }
   async function overview() {
@@ -291,6 +311,9 @@ const workspace = (() => {
             next.filter((x) => x.status === "RESERVED").length,
           ],
         ]) +
+        (!next.length
+          ? `<div class="escapes">${destinations.map(([name], i) => `<button data-act="discover" data-id="${i}"><img alt="" src="${destinationImage(i)}"><span>${esc(name.split(",")[0])} <b>↗</b></span></button>`).join("")}</div>`
+          : "") +
         `<div class="traveler">${profileCard(person)}<div class="stack">` +
         block(
           title("Your next stays", btn("home", "Find a stay", "", "primary")) +
@@ -537,24 +560,8 @@ const workspace = (() => {
         return calendar();
       case "reports":
         return performanceReport();
-      case "queue": {
-        const state = filter.status || "REQUESTED";
-        const r = await api(
-          ops +
-            "reservations?" +
-            new URLSearchParams({ status: state, page: filter.page || 0 }),
-        );
-        return block(
-          title("Follow-up needed") +
-            `<div class="batch">${["REQUESTED", "RESERVED", "PENDING"].map((s, i) => control("queueStatus", ["Host approval", "Payment holds", "Pending"][i], s, s === state ? "primary" : "")).join("")}</div>` +
-            table(
-              ["Listing & guest", "Dates", "Status", "Total", ""],
-              r.items.map(ledgerRow),
-              "You're all caught up here.",
-            ) +
-            pager(r),
-        );
-      }
+      case "queue":
+        return queue();
       case "overview":
         return overview();
       case "hosting":
@@ -626,31 +633,8 @@ const workspace = (() => {
             pager(r),
         );
       }
-      case "accounts": {
-        const r = await api("admin/accounts?" + params());
-        return block(
-          filters(
-            field("term", "Name or email") +
-              pick("pending", "All accounts", [["true", "Hosting requests"]]),
-          ) +
-            table(
-              ["Account", "Role", "Joined", "Host access"],
-              r.items.map((u) => [
-                `<b>${esc(u.name)} · #${u.id}</b><small>${esc(u.email)}</small>${control("member", "View profile", u.id, "plain")}`,
-                badge(roleOf(u)),
-                u.createdAt?.slice(0, 10) || "—",
-                roleOf(u) === "Admin"
-                  ? "Protected"
-                  : roleOf(u) === "Host"
-                    ? control("REVOKE", "Revoke hosting", u.id)
-                    : u.hostingRequestedAt
-                      ? `<small>Requested ${stamp(u.hostingRequestedAt)}</small><div class="actions">${control("GRANT", "Approve", u.id, "primary")}${control("DECLINE", "Decline", u.id)}</div>`
-                      : control("GRANT", "Grant hosting", u.id),
-              ]),
-            ) +
-            pager(r),
-        );
-      }
+      case "accounts":
+        return directory();
       case "payouts": {
         const list = await api(
           role === "Admin" ? "admin/payouts" : "admin/payouts/my-payouts",
@@ -787,26 +771,239 @@ const workspace = (() => {
       .replace(/([a-z])([A-Z])/g, "$1 $2")
       .replace(/^./, (c) => c.toUpperCase());
   }
-  function welcome() {
-    const [heading, summary, action] =
-      role === "Admin"
-        ? [
-            "Platform operations",
-            "Review applications, monitor activity and manage access.",
-            jump("accounts", "Manage people →"),
-          ]
-        : role === "Host"
-          ? [
-              "Hosting desk",
-              "Track reservations, adjust availability and review payouts.",
-              jump("calendar", "Manage availability →"),
-            ]
-          : [
-              "Your travel plans",
-              "Keep upcoming trips, saved stays and messages together.",
-              btn("home", "Find a stay →"),
-            ];
-    return `<section class="welcome"><div><h3>${heading}</h3><p>${summary}</p></div>${action}</section>`;
+  const initials = (s) =>
+    esc(
+      s
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((x) => x[0])
+        .join("")
+        .toUpperCase(),
+    );
+  const avatar = (u) =>
+    `<span class="portrait ${roleOf(u)}">${initials(u.name)}</span>`;
+  const rolePill = (u) =>
+    `<span class="rolePill ${roleOf(u)}">${icon({ Guest: "itinerary", Host: "properties", Admin: "shield" }[roleOf(u)])}${roleOf(u)}</span>`;
+  let rowCount = 25;
+  const accountScopes = ["All", "Guest", "Host", "Admin", "Pending"];
+  const queueScopes = ["REQUESTED", "RESERVED", "PENDING"];
+  const scopes = () =>
+    page === "accounts" ? accountScopes : page === "queue" ? queueScopes : [];
+  function choices() {
+    const selected =
+      page === "accounts"
+        ? filter.pending === "true"
+          ? "Pending"
+          : filter.role || "All"
+        : filter.status || "REQUESTED";
+    return scopes()
+      .map(
+        (key, i) =>
+          `<button type="button" data-work="${page === "queue" ? "queueStatus" : "scope"}" data-key="${key}" aria-pressed="${selected === key}">${(page === "accounts" ? ["All members", "Guests", "Hosts", "Admins", "Hosting requests"] : ["Host approval", "Payment holds", "Pending"])[i]}</button>`,
+      )
+      .join("");
+  }
+  const tool = (task, mark, label, key = "") =>
+    `<button type="button" data-work="${task}" data-key="${key}" title="${label}" aria-label="${label}">${icon(mark)}</button>`;
+  function shell(tabs, html) {
+    const groups = [
+      ["", ["overview"]],
+      [
+        "Operations",
+        ["queue", "reservations", "calendar", "properties", "messages"],
+      ],
+      ["Management", ["accounts", "audit", "database"]],
+      ["Finance", ["reports", "payouts"]],
+      ["Personal", ["itinerary", "hosting", "notifications", "profile"]],
+    ];
+    const menu = groups
+      .map(([label, ids]) => {
+        const items = ids
+          .filter((k) => tabs.includes(k))
+          .map(
+            (k) =>
+              `<button data-work="go" data-key="${k}" ${page === k ? 'aria-current="page"' : ""}>${icon(k)}${titles[k]}${k === "notifications" ? "<b data-count hidden></b>" : ""}</button>${k === page && scopes().length ? `<div class="branch">${choices()}</div>` : ""}`,
+          )
+          .join("");
+        return items
+          ? `<section>${label ? `<h4>${label}</h4>` : ""}${items}</section>`
+          : "";
+      })
+      .join("");
+    const label = { Admin: "Administration", Host: "Hosting", Guest: "Travel" }[
+      role
+    ];
+    const shortcuts = [
+      "overview",
+      "notifications",
+      "accounts",
+      "properties",
+      "calendar",
+      "reservations",
+      "reports",
+      "messages",
+      "itinerary",
+    ].filter((k) => tabs.includes(k));
+    const rail = shortcuts
+      .map((k) =>
+        k === "notifications" ? bell() : tool("go", k, titles[k], k),
+      )
+      .join("");
+    return `<div class="rail"><a href="/" title="Roam home">${$(".logo svg").outerHTML}</a><button data-work="go" data-key="profile" title="${esc(me.name)}" class="initials">${initials(me.name)}</button><hr>${rail}<div class="stretch"></div>${tool("jump", "search", "Jump to a page")}${tool("go", "profile", "My profile", "profile")}${tool("logout", "logout", "Sign out")}</div>
+ <div class="frame">
+ <aside><div class="navhead"><strong>${label}</strong>${tool("jump", "search", "Search pages")}${tool("collapse", "panels", "Hide navigation")}</div><div class="menu">${menu}</div>
+ <div class="footnav"><button data-act="home">${icon("compass")}Explore stays</button><button data-act="logout">${icon("logout")}Sign out</button></div></aside>
+ <div class="studio">
+ <div class="mast"><button id="navToggle" data-work="toggleMenu" aria-label="Toggle menu">${icon("lines")}</button>${icon(page)}<h2>${titles[page]}</h2><span>${role} workspace · updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+ <div class="actions"><span class="connection">Checking</span>${tool("refresh", "reload", "Refresh")}${bell()}<button class="me" data-work="go" data-key="profile" aria-label="My profile">${avatar(me)}</button></div></div>
+ <div class="desk-body">${html}</div></div></div>
+ <div class="utilities"><button class="orb" data-work="jump" aria-label="Quick navigation"></button><button data-work="jump">Quick jump</button><kbd>Ctrl K</kbd><div class="stretch"></div>${tool("go", "messages", "Messages", "messages")}${tool("refresh", "reload", "Refresh")}${tool("help", "help", "Keyboard shortcuts")}</div>`;
+  }
+  function listFooter(r) {
+    return `<div class="listFooter"><div class="sizes">Rows ${[25, 50, 100].map((n) => `<button data-work="size" data-key="${n}" aria-pressed="${rowCount === n}">${n}</button>`).join("")}</div>
+ ${r.pages > 1 ? pager(r) : ""}<span><kbd>J</kbd> <kbd>K</kbd> move &nbsp; <kbd>↵</kbd> open</span></div>`;
+  }
+  function band(name, count, note, more = "") {
+    return `<div class="band"><strong>${esc(name)}</strong><span>${count}</span><small>${esc(note)}</small>${more}</div>`;
+  }
+  async function queue() {
+    const state = filter.status || "REQUESTED";
+    const [r, summary] = await Promise.all([
+      api(
+        ops +
+          "reservations?" +
+          new URLSearchParams({
+            status: state,
+            page: filter.page || 0,
+            size: rowCount,
+          }),
+      ),
+      api(ops + "overview"),
+    ]);
+    const names = ["Awaiting approval", "Payment holds", "Pending"];
+    const totals = queueScopes.map(
+      (k) => summary.totals.find((t) => t.state === k)?.quantity || 0,
+    );
+    const i = queueScopes.indexOf(state);
+    return `<div class="scope">${choices()}</div>${band(names[i], r.total, ["Review guest requests before accepting.", "Guests can complete payment during the hold.", "Review unresolved reservations."][i], control("go", "All reservations", "reservations", "primary"))}
+ <div class="lines">${r.items.map((b) => `<button class="record" data-work="detail" data-key="${b.id}"><span class="person"><i>${initials(b.guest)}</i><span><b>${esc(b.guest)}</b><small>Booking #${b.id}</small></span></span><span>${badge(b.status)}<small>${b.rooms} room${b.rooms === 1 ? "" : "s"}</small></span><span>${esc(b.hotel)}<small>${esc(b.room)}</small></span><span>${money(b.amount)}<small>${short(b.checkIn)} – ${short(b.checkOut)}</small></span></button>`).join("") || empty("No reservations need attention in this group.")}</div>
+ ${queueScopes.map((key, j) => (i === j ? "" : band(names[j], totals[j], "", control("queueStatus", "View →", key, "plain")))).join("")}${listFooter(r)}`;
+  }
+  async function directory() {
+    const [r, pending] = await Promise.all([
+      api(
+        "admin/accounts?" + new URLSearchParams({ ...filter, size: rowCount }),
+      ),
+      api("admin/accounts?pending=true&size=1"),
+    ]);
+    const waiting = filter.pending === "true";
+    return `<div class="scope">${choices()}</div>
+ <div class="directoryTop"><form><label>${icon("search")}${field("term", "Search name or email")}</label>${waiting ? '<input type="hidden" name="pending" value="true">' : `<input type="hidden" name="role" value="${esc(filter.role || "All")}">`}<button>Search</button>${filter.term ? control("reset", "Clear") : ""}</form></div>
+ ${!waiting ? band("Hosting requests", pending.total, "Applications awaiting review", control("applications", "Review requests", "", "primary")) : ""}
+ ${band(waiting ? "Awaiting review" : "Member directory", r.total, filter.term ? "Filtered by name or email" : "")}
+ <div class="lines">${
+   r.items
+     .map(
+       (u) => `<div class="record">
+ <button class="member person" data-work="member" data-key="${u.id}">${avatar(u)}<span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></button>
+ <span>${rolePill(u)}<small>Account #${u.id}</small></span>
+ <span>${u.hostingRequestedAt ? "Hosting requested " + stamp(u.hostingRequestedAt) : { Guest: "Can book stays and contact hosts.", Host: "Manages listings and reservations.", Admin: "Manages platform access and operations." }[roleOf(u)]}<small>Joined ${new Date(u.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</small></span>
+ <span>${memberActions(u)}</span></div>`,
+     )
+     .join("") ||
+   empty(
+     waiting ? "No matching applications." : "No members match this search.",
+   )
+ }</div>${listFooter(r)}`;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (
+      root.hidden ||
+      dialog.open ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.target.closest("input,textarea,select,[contenteditable]")
+    )
+      return;
+    if (!["j", "k"].includes(e.key)) return;
+    const rows = [...root.querySelectorAll(".lines .member,button.record")];
+    if (!rows.length) return;
+    e.preventDefault();
+    const i = rows.indexOf(document.activeElement);
+    rows[
+      i < 0
+        ? 0
+        : Math.min(rows.length - 1, Math.max(0, i + (e.key === "j" ? 1 : -1)))
+    ].focus();
+  });
+  function palette() {
+    const buttons = [...root.querySelectorAll(".menu [data-work=go]")];
+    show(
+      "Jump to",
+      `<input id="lookup" placeholder="Search dashboard pages" aria-label="Search dashboard pages"><div class="shortcuts">${buttons.map((b) => `<button data-work="shortcut" data-key="${b.dataset.key}">${icon(b.dataset.key)}${titles[b.dataset.key]}</button>`).join("")}</div>`,
+    );
+    const field = $("#lookup");
+    field.focus();
+    field.oninput = () =>
+      document
+        .querySelectorAll(".shortcuts button")
+        .forEach(
+          (b) =>
+            (b.hidden = !b.textContent
+              .toLowerCase()
+              .includes(field.value.toLowerCase())),
+        );
+    field.onkeydown = (e) => {
+      if (e.key === "Enter") $(".shortcuts button:not([hidden])")?.click();
+    };
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") root.classList.remove("expanded");
+    if (
+      !root.hidden &&
+      !dialog.open &&
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === "k"
+    ) {
+      e.preventDefault();
+      palette();
+    }
+  });
+  function activityMix(rows) {
+    const colors = [
+      "#5147d8",
+      "#43bfa5",
+      "#f0ae47",
+      "#8095ff",
+      "#db728d",
+      "#9ca6ba",
+    ];
+    const total = sum(rows, "events");
+    const top = rows.slice(0, 5);
+    if (rows.length > 5)
+      top.push({ category: "Other", events: sum(rows.slice(5), "events") });
+    let offset = 0;
+    const stops = top.map((r, i) => {
+      let start = offset;
+      offset += (100 * r.events) / total;
+      return `${colors[i]} ${start}% ${offset}%`;
+    });
+    return block(
+      title("Activity by type", "<small>Last 7 days</small>") +
+        (total
+          ? `<div class="mix"><div class="ring" style="background:conic-gradient(${stops.join(",")})"><div><b>${total.toLocaleString()}</b><small>Events</small></div></div><div>${top.map((r, i) => `<div><i style="background:${colors[i]}"></i>${esc(r.category)}<b>${r.events}</b></div>`).join("")}</div></div>`
+          : empty("No events recorded in the past week.")),
+    );
+  }
+  function memberActions(u) {
+    if (roleOf(u) === "Admin")
+      return `<span class="locked">${icon("lock")} Protected</span>`;
+    if (roleOf(u) === "Host") return control("REVOKE", "Revoke hosting", u.id);
+    if (u.hostingRequestedAt)
+      return `<div class="actions">${control("GRANT", "Approve", u.id, "primary")}${control("DECLINE", "Decline", u.id)}</div>`;
+    return control("GRANT", "Grant hosting", u.id);
   }
   function leave() {
     version++;
@@ -861,19 +1058,24 @@ const workspace = (() => {
       .querySelectorAll("nav button")
       .forEach((b) => b.classList.toggle("active", b.dataset.act === "desk"));
     root.dataset.role = role;
-    root.innerHTML = `<aside><a class="deskbrand" href="./">roam <small>${role === "Admin" ? "Control center" : role === "Host" ? "Hosting" : "Travel"}</small></a><div class="identity"><span>${esc(me.name.slice(0, 1).toUpperCase())}</span><div><b>${esc(me.name)}</b><small>${role} · #${me.id}</small></div></div>
- <select id="mobile-menu" aria-label="Dashboard section">${tabs.map((t) => `<option value="${t}" ${page === t ? "selected" : ""}>${titles[t]}</option>`).join("")}</select><div class="menu">${tabs.map((t) => `<button type="button" data-work="go" data-key="${t}" ${page === t ? 'aria-current="page"' : ""}>${icon(t)}${titles[t]}</button>`).join("")}</div>
- <button data-act="home">← Explore stays</button><div class="signout">${btn("logout", "Sign out")}</div></aside>
- <div class="desk-body"><div class="row desk-title"><div><small>${role === "Admin" ? "Platform administration" : role === "Host" ? "Host dashboard" : "Guest dashboard"}</small>
- <h2>${page === "overview" && role === "Guest" ? "Hello, " + esc(me.name.split(" ")[0]) : titles[page]}</h2></div><div class="actions">${bell()}${control("refresh", "↻ Refresh")}</div></div>${page === "overview" ? welcome() : ""}${html}</div>`;
+    root.dataset.page = page;
+    root.classList.remove("expanded");
+    const asideScroll = root.querySelector("aside")?.scrollTop || 0;
+    root.innerHTML = shell(tabs, html);
+    root.querySelector("aside").scrollTop = asideScroll;
+    const current = root.querySelector(".menu [aria-current]");
+    if (
+      current &&
+      current.getBoundingClientRect().bottom >
+        root.getBoundingClientRect().bottom
+    )
+      current.scrollIntoView({ block: "nearest" });
+    root
+      .querySelector('.rail [data-key="' + page + '"]')
+      ?.classList.add("current");
     paintCount(user.id === lastAccount ? unread : 0);
     syncInbox();
     window.scrollTo(0, 0);
-    const menu = root.querySelector(".menu");
-    const selected = menu.querySelector("[aria-current]");
-    if (menu.scrollWidth > menu.clientWidth) {
-      menu.scrollLeft = selected.offsetLeft - menu.offsetLeft - 8;
-    }
   }
   function confirm(titleText, detail, label, fn) {
     confirmAction = fn;
@@ -974,12 +1176,46 @@ const workspace = (() => {
           "performance-" + (filter.start || date(-29)),
         );
       }
+      case "size":
+        rowCount = Number(key);
+        return open(page, { ...filter, page: 0 });
+      case "collapse":
+        root.classList.toggle("collapsed");
+        return;
+      case "help":
+        return show(
+          "Keyboard shortcuts",
+          line("Jump to a page", "Ctrl / ⌘ + K") +
+            line("Next or previous row", "J / K") +
+            line("Open focused row", "Enter") +
+            line("Close dialog", "Esc"),
+        );
+      case "logout":
+        return action("logout");
+      case "scope":
+        return open("accounts", {
+          term: filter.term || "",
+          ...(key === "Pending" ? { pending: "true" } : { role: key }),
+        });
+      case "toggleMenu":
+        if (matchMedia("(max-width: 880px)").matches)
+          root.classList.toggle("expanded");
+        else root.classList.remove("collapsed");
+        return;
+      case "jump":
+        return palette();
+      case "shortcut":
+        page = key;
+        filter = {};
+        dialog.close();
+        return;
       case "member": {
         const p = await api("admin/accounts/" + id),
           u = p.account;
         return show(
-          u.name,
-          `<p>${esc(u.email)} · ${esc(roleOf(u))} #${u.id}</p>${line("Member since", u.createdAt.slice(0, 10))}${line("Location", [p.city, p.country].filter(Boolean).join(", ") || "—")}${line("Occupation", p.occupation || "—")}${line("Languages", p.languages || "—")}<h3>About</h3><p>${esc(p.bio || "No bio provided.")}</p>`,
+          "Member profile",
+          `<div class="memberPanel"><div class="memberCover">${avatar(u)}</div><h3>${esc(u.name)}</h3><p>${esc(u.email)}</p>${rolePill(u)}
+ <hr>${line("Account ID", "#" + u.id)}${line("Joined", u.createdAt.slice(0, 10))}${line("Location", [p.city, p.country].filter(Boolean).join(", ") || "—")}${line("Occupation", p.occupation || "—")}${line("Languages", p.languages || "—")}<hr><h4>About</h4><p>${esc(p.bio || "No bio provided.")}</p><hr><div class="row"><b>Host access</b>${memberActions(u)}</div></div>`,
         );
       }
       case "unread":
@@ -1112,8 +1348,9 @@ const workspace = (() => {
     if (button)
       guard(() => handle(button.dataset.work, button.dataset.key), button);
   });
-  root.addEventListener("change", (e) => {
-    if (e.target.id === "mobile-menu") guard(() => open(e.target.value));
+  root.addEventListener("click", (e) => {
+    if (!e.target.closest("aside,#navToggle"))
+      root.classList.remove("expanded");
   });
   root.addEventListener("submit", (e) => {
     e.preventDefault();

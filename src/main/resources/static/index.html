@@ -9,6 +9,7 @@
     <script src="ui/app.js" defer></script>
     <script src="/ui/workspace.js" defer></script>
     <link rel="stylesheet" href="/ui/roam.css" />
+    <link rel="stylesheet" href="/ui/studio.css" />
   </head>
   <body>
     <header>
@@ -38,13 +39,16 @@
     <section id="workspace" hidden aria-label="Dashboard"></section>
     <main>
       <section class="hero">
-        <div>
-          <div class="eyebrow">THE ROAM COLLECTION</div>
-          <h1>Find your <em>escape.</em></h1>
+        <div class="intro">
+          <div class="eyebrow">Roam / The stay collection</div>
+          <h1>Stay somewhere<br /><em>unforgettable.</em></h1>
           <p>
-            From island villas to alpine retreats, explore stays worth the trip.
+            Explore distinctive homes, from the cliffs of Santorini to the Swiss
+            Alps.
           </p>
+          <div class="previews" aria-label="Featured destinations"></div>
         </div>
+        <div class="scene"></div>
         <div class="slides">
           <button data-act="island" class="place">
             <span data-icon="pin"></span
@@ -87,7 +91,7 @@
       </section>
       <div class="row heading">
         <div>
-          <span class="eyebrow">STAY DIRECTORY</span>
+          <span class="eyebrow" id="tripLength"></span>
           <h2 id="title">Explore stays</h2>
         </div>
         <div class="row tools">

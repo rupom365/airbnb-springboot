@@ -65,6 +65,8 @@ Notifications are stored in account_notice. The bell checks the unread count eve
 
 ### Workspace navigation
 
+People and Action queue support 25, 50 or 100 rows per page. Press J or K to move between rows and Enter to open a record. The connection indicator reflects the last notification poll.
+
 Use Ctrl+K or Command+K to find a page available to your role. On smaller screens, open the menu at the top left. Admins can filter People by role, open a member from the directory and review hosting access. The seven-day activity chart counts audit events by category, including database writes.
 
 | Method | Route under /api/v1 | Purpose |

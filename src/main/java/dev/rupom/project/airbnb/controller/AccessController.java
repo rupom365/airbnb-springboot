@@ -54,9 +54,10 @@ public class AccessController {
     public ResultPage<Account> directory(@RequestParam(defaultValue = "") String term,
                                          @RequestParam(defaultValue = "false") boolean pending,
                                          @RequestParam(defaultValue = "All") String role,
+                                         @RequestParam(defaultValue = "12") int size,
                                          @RequestParam(defaultValue = "0") int page) {
         return ResultPage.from(users.directory(term.strip(), pending, role,
-                PageRequest.of(Math.max(0, page), 12)).map(Account::of));
+                PageRequest.of(Math.max(0, page), Math.clamp(size, 1, 100))).map(Account::of));
     }
 
     @PostMapping("/workspace/hosting-request")

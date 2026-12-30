@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +28,26 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     Page<Booking> ledger(Long owner, Long hotel, BookingStatus status,
             String term, Pageable page);
+
+
+    interface Performance {
+        Long getPropertyId();
+        String getPropertyName();
+        Long getArrivals();
+        java.math.BigDecimal getAmount();
+        Long getNights();
+    }
+
+    @Query("""
+        select b.hotel.id as propertyId, b.hotel.name as propertyName,
+            count(b) as arrivals, sum(b.totalPrice) as amount,
+            sum(((b.checkOutDate - b.checkInDate) by day) * b.roomsCount) as nights
+        from Booking b where (:owner is null or b.hotel.owner.id = :owner)
+            and b.status = dev.rupom.project.airbnb.entity.enums.BookingStatus.CONFIRMED
+            and b.checkInDate between :start and :end
+        group by b.hotel.id, b.hotel.name order by sum(b.totalPrice) desc
+        """)
+    List<Performance> performance(Long owner, LocalDate start, LocalDate end);
 
     interface Summary {
         BookingStatus getState();

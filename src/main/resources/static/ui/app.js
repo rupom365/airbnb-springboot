@@ -30,7 +30,7 @@ const money = (n) =>
   Number(n).toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
-    minimumFractionDigits: Number(n)%1 ? 2 : 0,
+    minimumFractionDigits: Number(n) % 1 ? 2 : 0,
     maximumFractionDigits: 2,
   });
 const date = (n) => {
@@ -107,6 +107,7 @@ async function api(url, method = "GET", body) {
   const value = await r.json().catch(() => null);
   if (!r.ok) {
     if (r.status === 401 && user) {
+      if (!$("#workspace").hidden) workspace.leave();
       auth(null);
       dialog.close();
       render();
@@ -133,6 +134,8 @@ async function guard(fn, target) {
 }
 function reset() {
   form.reset();
+  clearFilters();
+  $("#refinements").hidden = true;
   fields.checkInDate.min = date(0);
   fields.checkInDate.value = date(1);
   fields.checkOutDate.value = date(4);
@@ -154,6 +157,14 @@ async function search(q = data(form)) {
   const found = await api("hotels/search?" + new URLSearchParams(q));
   if (seq !== sequence) return;
   hotels = found;
+  compare.clear();
+  compareBar();
+  const amenitiesList = [...new Set(hotels.flatMap(amenities))].sort();
+  const prior = $("#amenity").value;
+  $("#amenity").innerHTML =
+    '<option value="">All amenities</option>' +
+    amenitiesList.map((a) => `<option>${esc(a)}</option>`).join("");
+  if (amenitiesList.includes(prior)) $("#amenity").value = prior;
   query = q;
   if (!q.city && hotels.length)
     $("#cities").innerHTML = hotels
@@ -161,8 +172,40 @@ async function search(q = data(form)) {
       .join("");
   render();
 }
+const destinations = [
+  ["Santorini, Greece", "1570077188670-e3a8d69ac5ff"],
+  ["Paris, France", "1502602898657-3e91760cbb34"],
+  ["Zermatt, Switzerland", "1769029299328-31fa8472ef67"],
+];
+let slide = 0;
+const compare = new Set();
+function amenities(h) {
+  return [
+    ...new Set([
+      ...(h.amenities || []),
+      ...h.availableRooms.flatMap((r) => r.amenities || []),
+    ]),
+  ];
+}
+function compareBar() {
+  const bar = $("#compareBar");
+  bar.hidden = !compare.size;
+  bar.innerHTML = `<span>${compare.size} of 3 stays</span>${btn("compareNow", "Compare stays", "", "primary")}${btn("clearCompare", "Clear")}`;
+}
+function clearFilters() {
+  $("#limit").value = "";
+  $("#amenity").value = "";
+  $("#instantOnly").checked = false;
+}
+for (const selector of ["#limit", "#amenity", "#instantOnly"])
+  $(selector).oninput = render;
 function render() {
-  let list = hotels.slice();
+  let list = hotels.filter(
+    (h) =>
+      (!$("#limit").value || h.minPricePerNight <= +$("#limit").value) &&
+      (!$("#amenity").value || amenities(h).includes($("#amenity").value)) &&
+      (!$("#instantOnly").checked || h.instantBookable),
+  );
   if (view === "saved")
     list = list.filter((h) => saved.some((s) => s.hotelId === h.id));
   const sort = $("#sort").value;
@@ -190,10 +233,10 @@ function render() {
         const liked = saved.some((s) => s.hotelId === h.id);
         return `<article><button class="card" data-act="stay" data-id="${h.id}">
  ${photo(h.photos?.[0] || h.availableRooms[0].photos?.[0])}
- <span class="row"><strong>${esc(h.name)}</strong>${h.totalReviews ? "★ " + Number(h.averageRating).toFixed(1) : ""}</span>
- <small>${esc(h.city)} · ${h.instantBookable ? "Instant booking" : "Host approval"}</small>
+ <span class="town">${icon("pin")} ${esc(h.city)}</span><span class="row"><strong>${esc(h.name)}</strong>${h.totalReviews ? "★ " + Number(h.averageRating).toFixed(1) : ""}</span>
+ <small>${h.availableRooms.length} room type${h.availableRooms.length === 1 ? "" : "s"} · ${h.instantBookable ? "Instant booking" : "Host approval"}</small>
  ${money(h.minPricePerNight)} <span style="font-weight:400">/ night</span></button>
- <button data-act="save" class="heart" data-id="${h.id}" aria-label="Save ${esc(h.name)}" aria-pressed="${liked}">${icon("heart", liked)}</button></article>`;
+ <button data-act="save" class="heart" data-id="${h.id}" aria-label="Save ${esc(h.name)}" aria-pressed="${liked}">${icon("heart", liked)}</button><button class="compare" data-act="compare" data-id="${h.id}" aria-pressed="${compare.has(h.id)}">${compare.has(h.id) ? "✓ Added" : "+ Compare"}</button></article>`;
       })
       .join("") ||
     `<div class="empty"><h3>${view === "saved" ? "No saved stays match this search" : "No stays match this search"}</h3><p>Try different dates or a smaller group.</p><br>${btn("home", "Explore all stays")}</div>`;
@@ -219,13 +262,23 @@ async function stay(id, roomId) {
   const b = quote.priceBreakdown;
   show(
     h.name,
-    `${photo(room.photos?.[0] || h.photos?.[0])}<h3>${esc(h.city)} · ${quote.totalNights} nights</h3><p>${query.checkInDate} — ${query.checkOutDate} · ${query.guestsCount} guest(s) · ${query.roomsCount} room(s)</p>
+    `<div class="details"><section>${photo(room.photos?.[0] || h.photos?.[0])}<div class="gallery">${[
+      ...new Set([...(room.photos || []), ...(h.photos || [])]),
+    ]
+      .filter((u) => /^https:\/\//i.test(u))
+      .map(
+        (u, i) =>
+          `<button aria-label="Photo ${i + 1}" data-act="gallery" data-id="${i}">${photo(u)}</button>`,
+      )
+      .join(
+        "",
+      )}</div><h3>${esc(h.city)} · ${quote.totalNights} nights</h3><p>${query.checkInDate} — ${query.checkOutDate} · ${query.guestsCount} guest(s) · ${query.roomsCount} room(s)</p>
  <p>${esc([...(h.amenities || []), ...(room.amenities || [])].join(" · "))}</p>
- <label>Room type<select id="room">${rooms.map((r) => `<option value="${r.roomId}" ${room === r ? "selected" : ""}>${esc(r.roomType)} · ${money(r.avgPricePerNight)} / night</option>`).join("")}</select></label>
+ </section><section class="stack"><label>Room type<select id="room">${rooms.map((r) => `<option value="${r.roomId}" ${room === r ? "selected" : ""}>${esc(r.roomType)} · ${money(r.avgPricePerNight)} / night</option>`).join("")}</select></label>
  <div class="box">${line("Room subtotal", money(b.nightlyTotal))}${b.discountAmount ? line("Discount", money(-b.discountAmount)) : ""}${line("Cleaning", money(b.cleaningFee))}${line("Service fee", money(b.serviceFee))}${line("Taxes", money(b.taxAmount))}${line("Total", money(quote.totalPrice))}</div>
  <small>${esc(quote.cancellationPolicy)} cancellation · ${h.instantBookable ? "15-minute payment hold" : "Host approval required"}</small>
  ${btn("guests", "Continue to guest details", id, "primary")}
- <h3>Reviews (${h.totalReviews || 0})</h3>${reviews.map((r) => `<p>★ ${r.overallRating} · ${esc(r.userName)}<br>${esc(r.comment)}</p>`).join("")}`,
+ </section></div><h3>Reviews (${h.totalReviews || 0})</h3>${reviews.map((r) => `<p>★ ${r.overallRating} · ${esc(r.userName)}<br>${esc(r.comment)}</p>`).join("")}`,
   );
   $("#room").onchange = (e) => guard(() => stay(id, +e.target.value), e.target);
   $("#panel [data-act=guests]").dataset.room = room.roomId;
@@ -327,8 +380,53 @@ async function action(a, key = "", room) {
       view = "home";
       reset();
       return search();
+    case "gallery":
+      $(".details .photo img").src =
+        document.querySelectorAll(".gallery img")[id].src;
+      return;
+    case "previous":
+    case "next": {
+      slide =
+        (slide + (a === "next" ? 1 : destinations.length - 1)) %
+        destinations.length;
+      const [name, img] = destinations[slide];
+      $("#destination").textContent = name;
+      $(".hero").style.setProperty(
+        "--scene",
+        `url("https://images.unsplash.com/photo-${img}?w=1920&q=85")`,
+      );
+      return;
+    }
+    case "refine":
+      $("#refinements").hidden = !$("#refinements").hidden;
+      return;
+    case "clearFilters":
+      clearFilters();
+      return render();
+    case "compare":
+      if (compare.has(id)) compare.delete(id);
+      else if (compare.size < 3) compare.add(id);
+      else return say("Choose up to three stays.");
+      compareBar();
+      return render();
+    case "clearCompare":
+      compare.clear();
+      compareBar();
+      return render();
+    case "compareNow":
+      if (compare.size < 2) return say("Choose another stay to compare.");
+      return show(
+        "Compare stays",
+        `<div class="comparison">${hotels
+          .filter((h) => compare.has(h.id))
+          .map(
+            (h) =>
+              `<section>${photo(h.photos?.[0])}<h3>${esc(h.name)}</h3><p>${esc(h.city)}</p><strong>From ${money(h.minPricePerNight)} / night</strong><small>${h.instantBookable ? "Instant booking" : "Host approval"}</small>${btn("stay", "View rooms", h.id, "primary")}<small>${esc(amenities(h).join(" · "))}</small></section>`,
+          )
+          .join("")}</div>`,
+      );
     case "island":
-      fields.city.value = "Santorini";
+      fields.city.value = destinations[slide][0].split(",")[0];
       view = "home";
       return search();
     case "saved":

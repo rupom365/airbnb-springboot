@@ -39,6 +39,14 @@ Open [Roam](http://127.0.0.1:8080/). The [API index](http://127.0.0.1:8080/api/v
 
 Payments, refunds and payouts are simulations. No funds move. The demo disables Kafka publishing, caching, Redis rate limits and payment response replay. Keep these sample accounts local.
 
+### Search and operations
+
+At the website root, compare two or three stays for the same search dates. Filters cover starting nightly price, instant booking and amenities across available rooms. Check the selected room and full quote before booking.
+
+Hosts and admins can open the action queue to review requests and payment holds. Availability supports 7, 14 and 28 day views. Select dates or rows to open or close sales. Existing reservations remain intact. Each edit sends the displayed inventory version. Changes are atomic and stale batches return HTTP 409. Refresh and reselect after a conflict. Changes are logged per inventory row with a shared request ID.
+
+Performance defaults to the last 30 days including today. CSV exports cover confirmed arrivals and their full stay totals in USD. Capacity includes holds. Missing dates are striped and suppress the overall percentage. Managers only see properties they own.
+
 ### Role dashboards
 
 Sign in from the home page to open the dashboard. Use Explore to return to search and the role button in the header to reopen it.
@@ -65,6 +73,9 @@ All paths below are relative to `/api/v1`.
 | POST | /workspace/hosting-request | Apply to host |
 | GET | /admin/accounts | Search accounts by term or pending status |
 | POST | /admin/accounts/{id}/hosting/{decision} | GRANT, DECLINE or REVOKE |
+| GET | /admin/operations/calendar?start=YYYY-MM-DD&days=7 | Inventory with versions, optional hotel ID via hotel, 1–31 days |
+| PATCH | /admin/operations/calendar | Send {"slots":[{"id":123,"version":0}],"closed":true} for up to 100 room dates |
+| GET | /admin/operations/performance?start=YYYY-MM-DD&days=30 | Confirmed arrivals by property and recorded daily capacity, 1–366 days |
 | GET | /admin/operations/overview | Role-scoped booking totals and arrivals |
 | GET | /admin/operations/reservations | Filter by hotel, status and term |
 | GET | /admin/operations/database | Admin database health and counts |

@@ -7,6 +7,11 @@ import dev.rupom.project.airbnb.entity.enums.BookingStatus;
 import dev.rupom.project.airbnb.repository.*;
 import dev.rupom.project.airbnb.util.SecurityUtils;
 import jakarta.persistence.EntityManagerFactory;
+import dev.rupom.project.airbnb.config.ActivityLog;
+import dev.rupom.project.airbnb.entity.Inventory;
+import dev.rupom.project.airbnb.exception.BadRequestException;
+import dev.rupom.project.airbnb.exception.ConflictException;
+import java.util.HashMap;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.SessionFactory;
 import org.springframework.core.env.Environment;
@@ -44,6 +49,66 @@ public class OperationsController {
     // Only administrators receive platform-wide results. A host never supplies the owner filter.
     private Long owner() {
         return SecurityUtils.hasRole("ADMIN") ? null : SecurityUtils.getCurrentUserId();
+    }
+
+
+    public record Slot(Long id, long version, Long hotelId, String hotel, Long roomId, String room,
+                       LocalDate date, int total, int reserved, boolean closed, BigDecimal rate) {
+        static Slot of(Inventory i) {
+            return new Slot(i.getId(), i.getVersion(), i.getHotel().getId(), i.getHotel().getName(),
+                    i.getRoom().getId(), i.getRoom().getType(), i.getDate(), i.getTotalCount(),
+                    i.getBookedCount(), i.getClosed(), i.getPrice());
+        }
+    }
+
+    @GetMapping("/calendar")
+    public List<Slot> calendar(@RequestParam LocalDate start, @RequestParam(defaultValue = "7") int days,
+                               @RequestParam(required = false) Long hotel) {
+        if (days < 1 || days > 31) throw new BadRequestException("Choose between 1 and 31 days.");
+        return inventory.calendar(owner(), hotel, start, start.plusDays(days - 1)).stream().map(Slot::of).toList();
+    }
+
+    public record Selection(Long id, Long version) {}
+    public record Batch(List<Selection> slots, Boolean closed) {}
+
+    @PatchMapping("/calendar")
+    @Transactional
+    public Map<String, Integer> changeAvailability(@RequestBody Batch batch) {
+        if (batch.closed() == null || batch.slots() == null || batch.slots().isEmpty() || batch.slots().size() > 100)
+            throw new BadRequestException("Select 1 to 100 dates and an availability status.");
+        var versions = new HashMap<Long, Long>();
+        for (var slot : batch.slots()) {
+            if (slot == null || slot.id() == null || slot.version() == null ||
+                    versions.put(slot.id(), slot.version()) != null)
+                throw new BadRequestException("Each date must have a unique ID and a version.");
+        }
+        var selected = inventory.editable(owner(), versions.keySet());
+        if (selected.size() != versions.size()) throw new BadRequestException("Invalid inventory selection.");
+        LocalDate today = LocalDate.now();
+        int changed = 0;
+        for (Inventory i : selected) {
+            if (i.getDate().isBefore(today)) throw new BadRequestException("Past dates cannot be changed.");
+            if (i.getVersion() != versions.get(i.getId()))
+                throw new ConflictException("Availability changed. Refresh the calendar and try again.");
+            if (i.getClosed().equals(batch.closed())) continue;
+            i.setClosed(batch.closed());
+            changed++;
+            audit.save(new AuditEntry(SecurityUtils.getCurrentUserId(), "Database",
+                    batch.closed() ? "CLOSE" : "OPEN", "Inventory #" + i.getId() + " / room #" +
+                    i.getRoom().getId() + " / " + i.getDate(), 200, 0, ActivityLog.requestId()));
+        }
+        inventory.flush();
+        return Map.of("changed", changed);
+    }
+
+    public record Report(List<BookingRepository.Performance> properties, List<InventoryRepository.Capacity> daily) {}
+
+    @GetMapping("/performance")
+    public Report performance(@RequestParam LocalDate start,
+                                                           @RequestParam(defaultValue = "30") int days) {
+        if (days < 1 || days > 366) throw new BadRequestException("Choose between 1 and 366 days.");
+        LocalDate end = start.plusDays(days - 1);
+        return new Report(bookings.performance(owner(), start, end), inventory.capacity(owner(), start, end));
     }
 
     public record Overview(List<BookingRepository.Summary> totals, List<BookingRepository.Day> arrivals,

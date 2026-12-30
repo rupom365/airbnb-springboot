@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/ui/workspace.css" />
     <script src="ui/app.js" defer></script>
     <script src="/ui/workspace.js" defer></script>
+    <link rel="stylesheet" href="/ui/roam.css" />
   </head>
   <body>
     <header>
@@ -38,12 +39,21 @@
     <main>
       <section class="hero">
         <div>
-          <h1>Where to <em>next?</em></h1>
-          <p>Find a place to call your own, wherever you go.</p>
+          <div class="eyebrow">THE ROAM COLLECTION</div>
+          <h1>Find your <em>escape.</em></h1>
+          <p>
+            From island villas to alpine retreats, explore stays worth the trip.
+          </p>
         </div>
-        <button class="place" data-act="island">
-          <span data-icon="pin"></span> Santorini, Greece
-        </button>
+        <div class="slides">
+          <button data-act="island" class="place">
+            <span data-icon="pin"></span
+            ><span id="destination">Santorini, Greece</span>
+          </button>
+          <button data-act="previous" aria-label="Previous destination">
+            ←</button
+          ><button data-act="next" aria-label="Next destination">→</button>
+        </div>
         <form id="search">
           <label
             ><span data-icon="pin"></span>Destination<input
@@ -76,15 +86,40 @@
         </form>
       </section>
       <div class="row heading">
-        <h2 id="title">Explore stays</h2>
-        <select id="sort" aria-label="Sort stays">
-          <option value="default">Recommended</option>
-          <option value="price">Lowest price</option>
-          <option value="rating">Top rated</option>
-          <option value="instant">Instant booking</option>
-        </select>
+        <div>
+          <span class="eyebrow">STAY DIRECTORY</span>
+          <h2 id="title">Explore stays</h2>
+        </div>
+        <div class="row tools">
+          <button data-act="refine">
+            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path d="M3 7h18M3 17h18M8 3v8m8 2v8" />
+            </svg>
+            Filters
+          </button>
+          <select id="sort" aria-label="Sort stays">
+            <option value="default">Recommended</option>
+            <option value="price">Lowest price</option>
+            <option value="rating">Top rated</option>
+            <option value="instant">Instant booking</option>
+          </select>
+        </div>
+      </div>
+      <div id="refinements" hidden>
+        <label
+          >Max per night ($)<input
+            type="number"
+            min="0"
+            id="limit"
+            placeholder="Any price" /></label
+        ><label>Amenity<select id="amenity"></select></label
+        ><label
+          ><input type="checkbox" id="instantOnly" /> Instant booking
+          only</label
+        ><button data-act="clearFilters">Clear filters</button>
       </div>
       <section id="results" aria-live="polite">Checking availability…</section>
+      <div id="compareBar" hidden></div>
     </main>
     <footer class="row">
       <span>Roam · Prices in USD</span

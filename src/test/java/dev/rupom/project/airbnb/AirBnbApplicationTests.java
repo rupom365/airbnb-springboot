@@ -61,6 +61,32 @@ class AirBnbApplicationTests {
         call("GET", "bookings/my-bookings", null, null, 401);
     }
 
+    @Test
+    void calendarIsRestrictedAndRejectsStaleBatchesAtomically() throws Exception {
+        String host = login("host");
+        String guest = login("guest");
+        String path = "admin/operations/calendar";
+        String range = "?start=" + LocalDate.now().plusDays(49);
+        call("GET", path + range, guest, null, 403);
+        call("GET", path + range + "&days=32", host, null, 400);
+        var slots = json.readTree(call("GET", path + range, host, null, 200));
+        var first = slots.get(0);
+        var second = slots.get(1);
+        var selection = Map.of("id", first.get("id").asLong(), "version", first.get("version").asLong());
+        var stale = Map.of("id", second.get("id").asLong(), "version", -1);
+        boolean close = !first.get("closed").asBoolean();
+        call("PATCH", path, host, Map.of("slots", List.of(selection, stale), "closed", close), 409);
+        var batch = Map.of("slots", List.of(selection), "closed", close);
+        call("PATCH", path, guest, batch, 403);
+        assertEquals(1, json.readTree(call("PATCH", path, host, batch, 200)).get("changed").asInt());
+        call("PATCH", path, host, batch, 409);
+        var report = json.readTree(call("GET", "admin/operations/performance?start=" + LocalDate.now().minusDays(10),
+                host, null, 200));
+        assertTrue(report.get("properties").get(0).get("nights").asLong() >= 4);
+        assertTrue(report.get("daily").get(0).get("capacity").asLong() > 0);
+        call("GET", "admin/operations/performance" + range, guest, null, 403);
+    }
+
     private String login(String role) throws Exception {
         return post("auth/login", null, Map.of("email", role + "@airbnb.com", "password", role + "123"), 200)
                 .get("token").asString();
@@ -88,6 +114,16 @@ class AirBnbApplicationTests {
                 .get("total").asInt());
         assertTrue(json.readTree(call("GET", "admin/operations/overview", token, null, 200))
                 .get("totals").isEmpty());
+        String calendar = "admin/operations/calendar";
+        String start = "?start=" + LocalDate.now();
+        assertTrue(json.readTree(call("GET", calendar + start, token, null, 200)).isEmpty());
+        var foreign = json.readTree(call("GET", calendar + start, admin, null, 200)).get(0);
+        call("PATCH", calendar, token, Map.of("slots", List.of(Map.of(
+                "id", foreign.get("id").asLong(), "version", foreign.get("version").asLong())), "closed", true), 400);
+        var report = json.readTree(call("GET", "admin/operations/performance?start=" + LocalDate.now().minusDays(10),
+                token, null, 200));
+        assertTrue(report.get("properties").isEmpty());
+        assertTrue(report.get("daily").isEmpty());
         post(path + "REVOKE", admin, null, 200);
         assertFalse(call("GET", "workspace/me", token, null, 200).contains("Manager"));
         call("GET", "admin/operations/overview", token, null, 403);

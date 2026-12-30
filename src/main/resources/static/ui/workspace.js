@@ -10,6 +10,9 @@ const workspace = (() => {
     activity = [],
     confirmAction;
   const titles = {
+    calendar: "Availability",
+    reports: "Performance",
+    queue: "Action queue",
     overview: "Overview",
     properties: "Properties",
     reservations: "Reservations",
@@ -22,6 +25,8 @@ const workspace = (() => {
     hosting: "Become a host",
   };
   const marks = {
+    queue: "M4 5h16v15H4zM7 10l2 2 6-6M8 16h8",
+    reports: "M4 20V10h3v10zM11 20V4h3v16zM18 20V8h3v12z",
     overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     properties: "M3 11l9-8 9 8v10h-6v-7H9v7H3z",
     reservations: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-14 5h3m4 0h3",
@@ -152,9 +157,10 @@ const workspace = (() => {
         hosting()
       );
     }
-    const [summary, latest, properties] = await Promise.all([
+    const [summary, latest, slots, properties] = await Promise.all([
       api(ops + "overview"),
       api(ops + "reservations"),
+      api(ops + "calendar?start=" + date(0)),
       api(admin),
     ]);
     const count = (s) =>
@@ -169,6 +175,17 @@ const workspace = (() => {
         ["Bookings", total],
         ["Pending requests", count("REQUESTED")],
       ]) +
+      block(
+        title(
+          "Today · " + short(summary.today),
+          jump("queue", "Open action queue →"),
+        ) +
+          `<div class="priorities">${["REQUESTED", "RESERVED", "PENDING"].map((s, i) => control("queueStatus", count(s) + "  ·  " + ["Awaiting approval", "Payment holds", "Pending"][i] + "  →", s)).join("")}</div>`,
+      ) +
+      block(
+        title("Availability this week", jump("calendar", "Manage calendar →")) +
+          matrix(slots, date(0), 7, true),
+      ) +
       (summary.applications
         ? `<div class="callout row"><b>${summary.applications} hosting application${summary.applications === 1 ? "" : "s"} awaiting review</b>${control("applications", "Review applications")}</div>`
         : "") +
@@ -213,8 +230,171 @@ const workspace = (() => {
           : `<p>${me.hostingDeclinedAt ? "Your last application was declined. You can reapply. " : ""}Request access to list properties, set rates and manage reservations.</p><br>${control("apply", "Request host access", "", "primary")}`),
     );
   }
+  const shiftDay = (start, n) => {
+    const d = new Date(start + "T12:00Z");
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+  const sum = (items, key) => items.reduce((v, i) => v + i[key], 0);
+  function matrix(slots, start, days, preview = false) {
+    const dates = Array.from({ length: days }, (_, i) => shiftDay(start, i));
+    const groups = new Map();
+    for (const slot of slots) {
+      if (!groups.has(slot.roomId)) groups.set(slot.roomId, new Map());
+      groups.get(slot.roomId).set(slot.date, slot);
+    }
+    const rows = [...groups.values()]
+      .slice(0, preview ? 4 : undefined)
+      .map((group) => {
+        const first = group.values().next().value;
+        return [
+          `<b>${esc(first.room)}</b><small>${esc(first.hotel)}</small>${preview ? "" : control("selectRow", "Select row", first.roomId, "plain")}`,
+          ...dates.map((d) => {
+            const s = group.get(d);
+            if (!s) return "—";
+            const free = s.total - s.reserved;
+            const label = s.closed
+              ? "Closed"
+              : free === 0
+                ? "Full"
+                : free + " / " + s.total;
+            const text = `${label}<small>${money(s.rate)}</small>`;
+            const cls =
+              "slot " +
+              (s.closed ? "off" : free === 0 ? "full" : free <= 2 ? "low" : "");
+            return preview || s.date < date(0)
+              ? `<div class="${cls}">${text}</div>`
+              : `<button class="${cls}" data-work="slot" data-key="${s.id}" data-room="${s.roomId}" data-version="${s.version}" aria-label="${esc(s.hotel)} ${esc(s.room)} ${s.date} ${label}" aria-pressed="false">${text}</button>`;
+          }),
+        ];
+      });
+    return `<div class="matrix">${table(["Room type", ...dates.map(short)], rows, "No inventory for these dates.")}</div>`;
+  }
+  async function calendar() {
+    const start = filter.start || date(0),
+      days = Number(filter.days || 7);
+    const [slots, properties] = await Promise.all([
+      api(
+        ops +
+          "calendar?" +
+          new URLSearchParams({
+            start,
+            days,
+            ...(filter.hotel ? { hotel: filter.hotel } : {}),
+          }),
+      ),
+      api(admin),
+    ]);
+    return block(
+      filters(
+        `<input type="date" required aria-label="Starting date" name="start" value="${esc(start)}"><select name="days" aria-label="Period">${[7, 14, 28].map((n) => `<option value="${n}" ${days === n ? "selected" : ""}>${n} days</option>`).join("")}</select>` +
+          pick(
+            "hotel",
+            "All properties",
+            properties.map((h) => [h.id, h.name]),
+          ),
+      ) +
+        `<div class="batch"><strong id="selectedCount" aria-live="polite">0 selected</strong>${control("bulk", "Open sales", "open")}${control("bulk", "Close sales", "close")}${control("clearSlots", "Clear", "", "plain")}</div>` +
+        matrix(slots, start, days) +
+        "<small>Available / total rooms and nightly inventory rate in USD. Select dates or entire rows. Past dates are read-only.</small>",
+    );
+  }
+  function selected() {
+    return [...root.querySelectorAll("button.slot[aria-pressed=true]")];
+  }
+  function toggleSlots(list, state) {
+    list.forEach((b) => b.setAttribute("aria-pressed", state));
+    $("#selectedCount").textContent = selected().length + " selected";
+  }
+  async function performanceReport() {
+    const start = filter.start || date(-29),
+      days = Number(filter.days || 30);
+    const range = new URLSearchParams({ start, days });
+    const { properties: rows, daily: slots } = await api(
+      ops + "performance?" + range,
+    );
+    const capacity = sum(slots, "capacity"),
+      reserved = sum(slots, "reserved"),
+      value = sum(rows, "amount");
+    return (
+      block(
+        filters(
+          `<input name="start" type="date" required aria-label="Start date" value="${esc(start)}"><select name="days" aria-label="Period">${[7, 14, 30].map((n) => `<option value="${n}" ${days === n ? "selected" : ""}>${n} days</option>`).join("")}</select>`,
+        ) +
+          title(
+            short(start) + " – " + short(shiftDay(start, days - 1)),
+            control("reportCSV", "Export CSV"),
+          ),
+      ) +
+      stats([
+        ["Confirmed value", money(value)],
+        ["Arrivals", sum(rows, "arrivals")],
+        ["Arrival room nights", sum(rows, "nights")],
+        [
+          "Capacity reserved",
+          slots.length === days && capacity
+            ? ((reserved * 100) / capacity).toFixed(1) + "%"
+            : "—",
+        ],
+      ]) +
+      block(
+        title("Confirmed arrivals by property") +
+          `<div id="reportRows">${table(
+            ["Property", "Bookings", "Room nights", "Booking value", "Share"],
+            rows.map((r) => [
+              esc(r.propertyName),
+              r.arrivals,
+              r.nights,
+              money(r.amount),
+              `<progress max="${value || 1}" value="${r.amount}"></progress>`,
+            ]),
+            "No confirmed arrivals in this period.",
+          )}</div><small>Full booking totals for confirmed stays starting in this period, including fees and taxes. Room nights include the entire stay. Capacity reserved includes payment holds and is shown only when every day has inventory.</small>`,
+      ) +
+      block(
+        title(
+          "Daily capacity",
+          esc(slots.length + " of " + days + " days recorded"),
+        ) +
+          `<div class="usage">${Array.from({ length: days }, (_, i) => {
+            const d = shiftDay(start, i),
+              group = slots.find((s) => s.night === d),
+              cap = group?.capacity || 0,
+              used = group?.reserved || 0,
+              closed = group?.blocked || 0;
+            if (!group)
+              return `<div title="${d} · No inventory recorded"><div class="missing"></div><small>${days > 14 && i % 5 ? "" : d.slice(-2)}</small></div>`;
+            return `<div title="${d} · ${used} reserved · ${closed} closed · ${cap} total"><div style="height:${cap ? 100 : 0}%"><i style="height:${(100 * used) / (cap || 1)}%"></i><i style="height:${(100 * closed) / (cap || 1)}%"></i></div><small>${days > 14 && i % 5 ? "" : d.slice(-2)}</small></div>`;
+          }).join(
+            "",
+          )}</div><small>Dark green · reserved including holds &nbsp; / &nbsp; Gold · closed unsold rooms &nbsp; / &nbsp; Mint · available &nbsp; / &nbsp; Striped · no inventory recorded</small>`,
+      )
+    );
+  }
   async function content() {
     switch (page) {
+      case "calendar":
+        return calendar();
+      case "reports":
+        return performanceReport();
+      case "queue": {
+        const state = filter.status || "REQUESTED";
+        const r = await api(
+          ops +
+            "reservations?" +
+            new URLSearchParams({ status: state, page: filter.page || 0 }),
+        );
+        return block(
+          title("Follow-up needed") +
+            `<div class="batch">${["REQUESTED", "RESERVED", "PENDING"].map((s, i) => control("queueStatus", ["Host approval", "Payment holds", "Pending"][i], s, s === state ? "primary" : "")).join("")}</div>` +
+            table(
+              ["Listing & guest", "Dates", "Status", "Total", ""],
+              r.items.map(ledgerRow),
+              "You're all caught up here.",
+            ) +
+            pager(r),
+        );
+      }
       case "overview":
         return overview();
       case "hosting":
@@ -472,6 +652,9 @@ const workspace = (() => {
         ? ["overview", "itinerary", "messages", "hosting"]
         : [
             "overview",
+            "queue",
+            "calendar",
+            "reports",
             "reservations",
             "properties",
             "payouts",
@@ -495,9 +678,9 @@ const workspace = (() => {
     document
       .querySelectorAll("nav button")
       .forEach((b) => b.classList.toggle("active", b.dataset.act === "desk"));
-    root.innerHTML = `<aside><div class="identity"><span>${esc(me.name.slice(0, 1).toUpperCase())}</span><div><b>${esc(me.name)}</b><small>${role} · #${me.id}</small></div></div>
+    root.innerHTML = `<aside><a class="deskbrand" href="./">roam <small>Workspace</small></a><div class="identity"><span>${esc(me.name.slice(0, 1).toUpperCase())}</span><div><b>${esc(me.name)}</b><small>${role} · #${me.id}</small></div></div>
  <select id="mobile-menu" aria-label="Dashboard section">${tabs.map((t) => `<option value="${t}" ${page === t ? "selected" : ""}>${titles[t]}</option>`).join("")}</select><div class="menu">${tabs.map((t) => `<button type="button" data-work="go" data-key="${t}" ${page === t ? 'aria-current="page"' : ""}>${icon(t)}${titles[t]}</button>`).join("")}</div>
- <div class="signout">${btn("account", "My profile")}${btn("logout", "Sign out")}</div></aside>
+ <button data-act="home">← Explore stays</button><div class="signout">${btn("account", "My profile")}${btn("logout", "Sign out")}</div></aside>
  <div class="desk-body"><div class="row desk-title"><div><small>${role === "Admin" ? "Platform administration" : role === "Host" ? "Host dashboard" : "Guest dashboard"}</small>
  <h2>${page === "overview" && role === "Guest" ? "Hello, " + esc(me.name.split(" ")[0]) : titles[page]}</h2></div>${control("refresh", "↻ Refresh")}</div>${html}</div>`;
     const menu = root.querySelector(".menu");
@@ -513,8 +696,9 @@ const workspace = (() => {
       `<p>${esc(detail)}</p>${control("confirm", label, "", "primary")}${btn("close", "Back")}`,
     );
   }
-  function csv() {
-    const keys = [
+  function csv(
+    records = activity,
+    keys = [
       "id",
       "occurredAt",
       "actorId",
@@ -524,19 +708,21 @@ const workspace = (() => {
       "status",
       "durationMs",
       "requestId",
-    ];
+    ],
+    name = "audit",
+  ) {
     const cell = (value) => {
       const s = String(value ?? "");
       return (
-        '"' + (/^[=+@-]/.test(s) ? "'" : "") + s.replaceAll('"', '""') + '"'
+        '"' + (/^\s*[=+@-]/.test(s) ? "'" : "") + s.replaceAll('"', '""') + '"'
       );
     };
     const rows = [
       keys.join(","),
-      ...activity.map((e) => keys.map((k) => cell(e[k])).join(",")),
+      ...records.map((e) => keys.map((k) => cell(e[k])).join(",")),
     ];
     const a = document.createElement("a");
-    a.download = "roam-audit-" + date(0) + ".csv";
+    a.download = "roam-" + name + "-" + date(0) + ".csv";
     a.href = URL.createObjectURL(
       new Blob([rows.join("\r\n")], { type: "text/csv" }),
     );
@@ -547,6 +733,61 @@ const workspace = (() => {
     const id = Number(key);
     const refresh = () => open(page, filter);
     switch (task) {
+      case "queueStatus":
+        return open("queue", { status: key });
+      case "clearSlots":
+        return toggleSlots(selected(), false);
+      case "slot":
+      case "selectRow": {
+        const list = [
+          ...root.querySelectorAll(
+            task === "slot"
+              ? `button.slot[data-key="${id}"]`
+              : `button.slot[data-room="${id}"]`,
+          ),
+        ];
+        return toggleSlots(
+          list,
+          list.some((b) => b.getAttribute("aria-pressed") !== "true"),
+        );
+      }
+      case "bulk": {
+        const slots = selected().map((b) => ({
+          id: Number(b.dataset.key),
+          version: Number(b.dataset.version),
+        }));
+        if (!slots.length || slots.length > 100)
+          return say("Select between 1 and 100 dates.");
+        const closed = key === "close";
+        return confirm(
+          (closed ? "Close" : "Open") +
+            " sales for " +
+            slots.length +
+            " room dates?",
+          "Existing bookings and payment holds will stay in place.",
+          "Apply changes",
+          () => api(ops + "calendar", "PATCH", { slots, closed }),
+        );
+      }
+      case "reportCSV": {
+        const rows = [...root.querySelectorAll("#reportRows tbody tr")].map(
+          (tr) =>
+            Object.fromEntries(
+              [
+                "Property",
+                "Bookings",
+                "Room nights",
+                "Booking value (USD)",
+              ].map((k, i) => [k, tr.cells[i].textContent]),
+            ),
+        );
+        if (!rows.length) return say("No confirmed arrivals to export.");
+        return csv(
+          rows,
+          Object.keys(rows[0]),
+          "performance-" + (filter.start || date(-29)),
+        );
+      }
       case "go":
         return open(key);
       case "page":

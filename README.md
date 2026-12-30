@@ -63,6 +63,15 @@ Notifications are stored in account_notice. The bell checks the unread count eve
 | PATCH | /notifications/{id}?read=true | Mark one alert read or unread |
 | POST | /notifications/read-all | Mark all of the current user's alerts read |
 
+### Workspace navigation
+
+Use Ctrl+K or Command+K to find a page available to your role. On smaller screens, open the menu at the top left. Admins can filter People by role, open a member from the directory and review hosting access. The seven-day activity chart counts audit events by category, including database writes.
+
+| Method | Route under /api/v1 | Purpose |
+|---|---|---|
+| GET | /admin/accounts?role=Host | Filter by Guest, Host, Admin or All alongside search and paging |
+| GET | /admin/operations/activity-mix | Administrator-only audit counts for the past seven days |
+
 ### Role dashboards
 
 Sign in from the home page to open the dashboard. Use Explore to return to search and the role button in the header to reopen it.

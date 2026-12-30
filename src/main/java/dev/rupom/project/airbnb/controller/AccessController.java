@@ -53,8 +53,9 @@ public class AccessController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResultPage<Account> directory(@RequestParam(defaultValue = "") String term,
                                          @RequestParam(defaultValue = "false") boolean pending,
+                                         @RequestParam(defaultValue = "All") String role,
                                          @RequestParam(defaultValue = "0") int page) {
-        return ResultPage.from(users.directory(term.strip(), pending,
+        return ResultPage.from(users.directory(term.strip(), pending, role,
                 PageRequest.of(Math.max(0, page), 12)).map(Account::of));
     }
 

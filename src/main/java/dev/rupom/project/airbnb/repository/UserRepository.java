@@ -26,9 +26,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
         select u from User u where (lower(u.name) like lower(concat('%', :term, '%'))
           or lower(u.email) like lower(concat('%', :term, '%')))
           and (:pending = false or u.hostingRequestedAt is not null)
+          and (:role = 'All'
+            or (:role = 'Admin' and dev.rupom.project.airbnb.entity.enums.UserRole.Admin member of u.roles)
+            or (:role = 'Host' and dev.rupom.project.airbnb.entity.enums.UserRole.Manager member of u.roles
+                and dev.rupom.project.airbnb.entity.enums.UserRole.Admin not member of u.roles)
+            or (:role = 'Guest' and dev.rupom.project.airbnb.entity.enums.UserRole.Manager not member of u.roles
+                and dev.rupom.project.airbnb.entity.enums.UserRole.Admin not member of u.roles))
           order by u.id desc
         """)
-    Page<User> directory(String term, boolean pending, Pageable page);
+    Page<User> directory(String term, boolean pending, String role, Pageable page);
 
     Boolean existsByEmail(String email);
 }

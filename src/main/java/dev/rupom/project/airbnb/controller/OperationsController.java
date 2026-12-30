@@ -114,6 +114,12 @@ public class OperationsController {
     public record Overview(List<BookingRepository.Summary> totals, List<BookingRepository.Day> arrivals,
                            LocalDate today, Long applications) {}
 
+    @GetMapping("/activity-mix")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<AuditRepository.Volume> activityMix() {
+        return audit.volume(java.time.Instant.now().minus(java.time.Duration.ofDays(7)));
+    }
+
     @GetMapping("/overview")
     public Overview overview() {
         Long owner = owner();

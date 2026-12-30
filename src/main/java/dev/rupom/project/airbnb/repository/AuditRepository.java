@@ -10,6 +10,17 @@ public interface AuditRepository extends JpaRepository<AuditEntry, Long> {
     java.util.List<AuditEntry> findTop5ByActorIdAndCategoryAndActionAndStatusOrderByIdDesc(
             Long actorId, String category, String action, int status);
 
+    interface Volume {
+        String getCategory();
+        long getEvents();
+    }
+
+    @Query("""
+        select a.category as category, count(a) as events from AuditEntry a
+        where a.occurredAt >= :since group by a.category order by count(a) desc
+        """)
+    java.util.List<Volume> volume(java.time.Instant since);
+
     @Query("""
         select a from AuditEntry a
         where (:category = '' or a.category = :category)

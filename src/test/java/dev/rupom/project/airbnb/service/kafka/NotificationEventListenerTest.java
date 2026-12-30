@@ -6,14 +6,19 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.Mockito.*;
+import dev.rupom.project.airbnb.entity.User;
+import dev.rupom.project.airbnb.repository.NoticeRepository;
+import dev.rupom.project.airbnb.repository.UserRepository;
 
 class NotificationEventListenerTest {
 
-    private final NotificationEventListener listener = new NotificationEventListener();
+    private final NoticeRepository notices = mock(NoticeRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
+    private final NotificationEventListener listener = new NotificationEventListener(notices, users);
 
     @Test
-    void handleNotificationEvent_LogsWithoutThrowing() {
+    void handleNotificationEvent_PersistsRecipientNotice() {
         NotificationEvent event = NotificationEvent.builder()
                 .eventId("notif-1")
                 .recipientEmail("user@example.com")
@@ -24,6 +29,8 @@ class NotificationEventListenerTest {
                 .timestamp(Instant.now())
                 .build();
 
-        assertDoesNotThrow(() -> listener.handleNotificationEvent(event));
+        when(users.findByEmail("user@example.com")).thenReturn(java.util.Optional.of(User.builder().id(9L).build()));
+        listener.handleNotificationEvent(event);
+        verify(notices).save(argThat(n -> n.getRecipientId().equals(9L) && n.getSubject().equals("Test Notification")));
     }
 }

@@ -22,6 +22,7 @@ public class KafkaEventProducer {
     @Value("${app.kafka.enabled:false}")
     private boolean enabled = true;
 
+    private final org.springframework.context.ApplicationEventPublisher localEvents;
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
     public void publishBookingEvent(BookingEvent event) {
@@ -47,18 +48,20 @@ public class KafkaEventProducer {
 
     public void publishNotificationEvent(NotificationEvent event) {
         String key = event.getRecipientEmail() != null ? event.getRecipientEmail() : UUID.randomUUID().toString();
-        log.info("Publishing NotificationEvent [{}] to recipient: {} to topic: {}",
-                event.getNotificationType(), event.getRecipientEmail(), KafkaConfig.NOTIFICATION_TOPIC);
+        log.info("Publishing notification type {}", event.getNotificationType());
         sendSafely(KafkaConfig.NOTIFICATION_TOPIC, key, event);
     }
 
     private void sendSafely(String topic, String key, Object payload) {
-        if (!enabled) return;
+        if (!enabled) {
+            localEvents.publishEvent(payload);
+            return;
+        }
         try {
             CompletableFuture<SendResult<String, Object>> future = kafkaTemplate.send(topic, key, payload);
             future.whenComplete((result, ex) -> {
                 if (ex != null) {
-                    log.error("Failed to deliver message to topic {} with key {}: {}", topic, key, ex.getMessage());
+                    log.error("Failed to deliver message to topic {} ({})", topic, ex.getClass().getSimpleName());
                 } else if (result != null) {
                     log.debug("Successfully delivered message to topic {} [partition: {}, offset: {}]",
                             topic,

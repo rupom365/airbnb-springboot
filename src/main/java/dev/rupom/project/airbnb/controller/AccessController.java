@@ -5,6 +5,7 @@ import dev.rupom.project.airbnb.config.ActivityLog;
 import dev.rupom.project.airbnb.dto.ResultPage;
 import dev.rupom.project.airbnb.entity.AuditEntry;
 import dev.rupom.project.airbnb.entity.User;
+import dev.rupom.project.airbnb.entity.AccountNotice;
 import dev.rupom.project.airbnb.entity.enums.UserRole;
 import dev.rupom.project.airbnb.exception.ConflictException;
 import dev.rupom.project.airbnb.exception.ResourceNotFoundException;
@@ -23,6 +24,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AccessController {
+    private final NoticeRepository notices;
     private final UserRepository users;
     private final HotelRepository hotels;
     private final AuditRepository audit;
@@ -38,6 +40,13 @@ public class AccessController {
     @GetMapping("/workspace/me")
     public Account account() {
         return Account.of(users.findById(SecurityUtils.getCurrentUserId()).orElseThrow());
+    }
+
+    @GetMapping("/workspace/sign-ins")
+    public java.util.List<java.time.Instant> signIns() {
+        return audit.findTop5ByActorIdAndCategoryAndActionAndStatusOrderByIdDesc(
+                SecurityUtils.getCurrentUserId(), "Auth", "login", 200)
+                .stream().map(AuditEntry::getOccurredAt).toList();
     }
 
     @GetMapping("/admin/accounts")
@@ -58,6 +67,10 @@ public class AccessController {
         }
         user.setHostingRequestedAt(LocalDateTime.now());
         user.setHostingDeclinedAt(null);
+        for (User admin : users.findByRolesContaining(UserRole.Admin)) {
+            notifyAccount(admin, "accounts", "New hosting application", user.getName() + " requested host access.");
+        }
+        notifyAccount(user, "overview", "Application submitted", "An administrator will review your hosting request.");
         return record(user, "requestHosting");
     }
 
@@ -88,8 +101,29 @@ public class AccessController {
         }
         target.setHostingRequestedAt(null);
         target.setHostingDeclinedAt(decision == Decision.DECLINE ? LocalDateTime.now() : null);
+        notifyAccount(target, "overview", "Hosting access updated", switch (decision) {
+            case GRANT -> "Your host dashboard is ready. Add a property to start hosting.";
+            case DECLINE -> "Your application was declined. You can apply again from your dashboard.";
+            case REVOKE -> "Hosting access was removed. Your personal trips are still available.";
+        });
         return record(target, decision.name().toLowerCase(java.util.Locale.ROOT) + "Hosting");
     }
+
+    private void notifyAccount(User user, String destination, String title, String body) {
+        notices.save(new AccountNotice(user.getId(), java.util.UUID.randomUUID().toString(), "HOSTING",
+                destination, title, body));
+    }
+
+    @GetMapping("/admin/accounts/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Member member(@PathVariable Long id) {
+        User user = users.findById(id).orElseThrow(() -> new ResourceNotFoundException("Account not found."));
+        return new Member(Account.of(user), user.getCity(), user.getCountry(), user.getOccupation(),
+                user.getLanguages(), user.getBio());
+    }
+
+    public record Member(Account account, String city, String country, String occupation,
+                         String languages, String bio) {}
 
     private boolean isHost(User user) {
         return user.getRoles().contains(UserRole.Manager) || user.getRoles().contains(UserRole.Admin);

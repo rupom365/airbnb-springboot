@@ -71,8 +71,12 @@ function auth(u) {
   else {
     sessionStorage.removeItem("roam");
     saved = [];
+    const counter = $("header [data-count]");
+    if (counter) counter.hidden = true;
   }
   $("#account").textContent = u?.name.split(" ")[0] || "Sign in";
+  const bell = $("header .bell");
+  if (bell) bell.hidden = !u;
   const desk = $("[data-act=desk]");
   desk.hidden = !u;
   desk.textContent = u?.roles.includes("Admin")
@@ -365,10 +369,7 @@ async function action(a, key = "", room) {
     case "login":
       return login();
     case "account":
-      return show(
-        "Account",
-        `<p>${esc(user.email)}</p><form id="profile">${input("Name", "name", `value="${esc(user.name)}"`)}<button>Save name</button></form>${btn("logout", "Sign out")}`,
-      );
+      return workspace.open("profile");
     case "logout":
       auth(null);
       dialog.close();
@@ -555,10 +556,6 @@ async function submit(f) {
       afterLogin = null;
       return next ? next() : workspace.open();
     }
-    case "profile":
-      auth({ ...user, ...(await api("users/profile", "PUT", v)) });
-      dialog.close();
-      return say("Profile saved.");
     case "book": {
       const guests = Array.from({ length: +query.guestsCount }, (_, i) => ({
         name: v["name" + i],

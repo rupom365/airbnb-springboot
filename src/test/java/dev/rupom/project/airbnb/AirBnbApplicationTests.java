@@ -87,6 +87,41 @@ class AirBnbApplicationTests {
         call("GET", "admin/operations/performance" + range, guest, null, 403);
     }
 
+    @Autowired
+    private dev.rupom.project.airbnb.service.kafka.KafkaEventProducer events;
+
+    @Test
+    void localEventsReachOnlyTheRecipientAndSupportReadState() throws Exception {
+        var account = post("auth/signup", null, Map.of("name", "Traveller", "email", "alerts@example.com",
+                "password", "test-password"), 201);
+        String token = account.get("token").asString();
+        String profile = "users/profile";
+        call("PUT", profile, token, Map.of("name", "Lee", "phone", "abc"), 400);
+        call("PUT", profile, token, Map.of("name", "Lee", "city", "Dhaka", "timeZone", "Asia/Dhaka",
+                "phone", "+880123456789", "bio", "Travel writer"), 200);
+        var member = json.readTree(call("GET", profile, token, null, 200));
+        assertEquals("Dhaka", member.get("city").asString());
+        assertEquals("Asia/Dhaka", member.get("timeZone").asString());
+        String path = "admin/accounts/" + account.get("id").asLong();
+        call("GET", path, token, null, 403);
+        assertFalse(call("GET", path, login("admin"), null, 200).contains("+880123456789"));
+        var event = dev.rupom.project.airbnb.dto.event.BookingEvent.builder()
+                .eventId("hold-inbox-test").guestEmail("alerts@example.com").hotelName("Bay")
+                .eventType(dev.rupom.project.airbnb.dto.event.BookingEventType.INITIATED).build();
+        events.publishBookingEvent(event);
+        events.publishBookingEvent(event);
+        assertTrue(json.readTree(call("GET", "workspace/sign-ins", token, null, 200)).isEmpty());
+        assertFalse(json.readTree(call("GET", "workspace/sign-ins", login("guest"), null, 200)).isEmpty());
+        assertEquals("1", call("GET", "notifications/unread", token, null, 200));
+        var row = json.readTree(call("GET", "notifications?unread=true", token, null, 200)).get("items").get(0);
+        assertEquals("BOOKING_CREATED", row.get("kind").asString());
+        String item = "notifications/" + row.get("id").asLong() + "?read=";
+        call("PATCH", item + "true", login("guest"), null, 404);
+        assertEquals("0", call("PATCH", item + "true", token, null, 200));
+        assertEquals("1", call("PATCH", item + "false", token, null, 200));
+        assertEquals("0", call("POST", "notifications/read-all", token, null, 200));
+    }
+
     private String login(String role) throws Exception {
         return post("auth/login", null, Map.of("email", role + "@airbnb.com", "password", role + "123"), 200)
                 .get("token").asString();

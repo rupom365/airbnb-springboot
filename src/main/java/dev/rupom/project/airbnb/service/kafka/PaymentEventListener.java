@@ -19,6 +19,7 @@ public class PaymentEventListener {
 
     private final KafkaEventProducer kafkaEventProducer;
 
+    @org.springframework.context.event.EventListener
     @KafkaListener(topics = KafkaConfig.PAYMENT_TOPIC, groupId = "airbnb-group")
     public void handlePaymentEvent(PaymentEvent event) {
         log.info("Received PaymentEvent [{}] for payment id: {}, booking id: {}",
@@ -39,7 +40,8 @@ public class PaymentEventListener {
     private void handlePaymentConfirmed(PaymentEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "PaymentGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName() != null ? event.getGuestName() : "Valued Guest")
                     .subject("Payment Receipt - Booking #" + event.getBookingId())
@@ -54,7 +56,8 @@ public class PaymentEventListener {
     private void handlePaymentRefunded(PaymentEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "PaymentGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName() != null ? event.getGuestName() : "Valued Guest")
                     .subject("Refund Issued - Booking #" + event.getBookingId())

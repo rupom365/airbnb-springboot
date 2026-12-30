@@ -19,6 +19,7 @@ public class BookingEventListener {
 
     private final KafkaEventProducer kafkaEventProducer;
 
+    @org.springframework.context.event.EventListener
     @KafkaListener(topics = KafkaConfig.BOOKING_TOPIC, groupId = "airbnb-group")
     public void handleBookingEvent(BookingEvent event) {
         log.info("Received BookingEvent [{}] for booking id: {}", event.getEventType(), event.getBookingId());
@@ -42,7 +43,8 @@ public class BookingEventListener {
     private void handleInitiated(BookingEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Reservation Hold Created - " + event.getHotelName())
@@ -58,7 +60,8 @@ public class BookingEventListener {
         // Notify host of request
         if (event.getHostEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingHost-" + event.getEventId())
+                    .destination("reservations")
                     .recipientEmail(event.getHostEmail())
                     .recipientName("Host")
                     .subject("New Booking Request for " + event.getHotelName())
@@ -73,7 +76,8 @@ public class BookingEventListener {
         // Notify guest of request submission
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Booking Request Submitted - " + event.getHotelName())
@@ -88,7 +92,8 @@ public class BookingEventListener {
     private void handleAccepted(BookingEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Booking Request Approved! - " + event.getHotelName())
@@ -103,7 +108,8 @@ public class BookingEventListener {
     private void handleRejected(BookingEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Booking Request Declined - " + event.getHotelName())
@@ -118,7 +124,8 @@ public class BookingEventListener {
     private void handleConfirmed(BookingEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Reservation Confirmed! - " + event.getHotelName())
@@ -132,7 +139,8 @@ public class BookingEventListener {
 
         if (event.getHostEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingHost-" + event.getEventId())
+                    .destination("reservations")
                     .recipientEmail(event.getHostEmail())
                     .recipientName("Host")
                     .subject("Confirmed Guest Reservation - " + event.getHotelName())
@@ -147,7 +155,8 @@ public class BookingEventListener {
     private void handleCancelled(BookingEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Booking Cancelled - " + event.getHotelName())
@@ -160,7 +169,8 @@ public class BookingEventListener {
 
         if (event.getHostEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingHost-" + event.getEventId())
+                    .destination("reservations")
                     .recipientEmail(event.getHostEmail())
                     .recipientName("Host")
                     .subject("Booking Cancelled by Guest - " + event.getHotelName())
@@ -175,7 +185,8 @@ public class BookingEventListener {
     private void handleExpired(BookingEvent event) {
         if (event.getGuestEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "BookingGuest-" + event.getEventId())
+                    .destination("itinerary")
                     .recipientEmail(event.getGuestEmail())
                     .recipientName(event.getGuestName())
                     .subject("Booking Hold Expired - " + event.getHotelName())

@@ -19,6 +19,7 @@ public class PayoutEventListener {
 
     private final KafkaEventProducer kafkaEventProducer;
 
+    @org.springframework.context.event.EventListener
     @KafkaListener(topics = KafkaConfig.PAYOUT_TOPIC, groupId = "airbnb-group")
     public void handlePayoutEvent(PayoutEvent event) {
         log.info("Received PayoutEvent [{}] for payout id: {}, host id: {}",
@@ -41,7 +42,8 @@ public class PayoutEventListener {
     private void handlePayoutReleased(PayoutEvent event) {
         if (event.getHostEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
-                    .eventId(UUID.randomUUID().toString())
+                    .eventId(event.getEventId() == null ? UUID.randomUUID().toString() : "PayoutHost-" + event.getEventId())
+                    .destination("payouts")
                     .recipientEmail(event.getHostEmail())
                     .recipientName(event.getHostName() != null ? event.getHostName() : "Host")
                     .subject("Host Escrow Payout Released - $" + event.getAmount())

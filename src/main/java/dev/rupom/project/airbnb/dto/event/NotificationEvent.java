@@ -15,6 +15,7 @@ public class NotificationEvent {
     private String eventId;
     private String recipientEmail;
     private String recipientName;
+    private String destination;
     private String subject;
     private String message;
     private NotificationType notificationType;

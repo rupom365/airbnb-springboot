@@ -18,6 +18,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> lockAccount(Long id);
 
+    java.util.List<User> findByRolesContaining(dev.rupom.project.airbnb.entity.enums.UserRole role);
+
     long countByHostingRequestedAtIsNotNull();
 
     @Query("""

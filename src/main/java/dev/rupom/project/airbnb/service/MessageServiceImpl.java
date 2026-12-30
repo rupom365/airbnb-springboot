@@ -74,10 +74,11 @@ public class MessageServiceImpl implements MessageService {
         if (recipient != null && recipient.getEmail() != null) {
             kafkaEventProducer.publishNotificationEvent(NotificationEvent.builder()
                     .eventId(UUID.randomUUID().toString())
+                    .destination("messages")
                     .recipientEmail(recipient.getEmail())
                     .recipientName(recipient.getName())
                     .subject("New message from " + sender.getName())
-                    .message(sender.getName() + " sent you a message: \"" + request.getContent().trim() + "\"")
+                    .message("Open your inbox to read the message.")
                     .notificationType(NotificationType.DIRECT_MESSAGE)
                     .timestamp(Instant.now())
                     .build());

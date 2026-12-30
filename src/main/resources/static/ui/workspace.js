@@ -10,6 +10,8 @@ const workspace = (() => {
     activity = [],
     confirmAction;
   const titles = {
+    notifications: "Notifications",
+    profile: "My profile",
     calendar: "Availability",
     reports: "Performance",
     queue: "Action queue",
@@ -25,6 +27,8 @@ const workspace = (() => {
     hosting: "Become a host",
   };
   const marks = {
+    notifications: "M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 3 4 0",
+    profile: "M17 7a5 5 0 1 1-10 0 5 5 0 1 1 10 0M3 22v-2a9 6 0 0 1 18 0v2",
     queue: "M4 5h16v15H4zM7 10l2 2 6-6M8 16h8",
     reports: "M4 20V10h3v10zM11 20V4h3v16zM18 20V8h3v12z",
     overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
@@ -117,12 +121,162 @@ const workspace = (() => {
         `<div class="chart">${days.map(({ iso, count }) => `<div class="${iso === summary.today ? "today" : ""}" title="${short(iso)} · ${count} arrivals"><b>${count || ""}</b><i style="height:${(count / max) * 74 + 3}px"></i><span>${iso === summary.today ? "Today" : iso.slice(-2)}</span></div>`).join("")}</div>`,
     );
   }
+  const profileFields = [
+    ["name", "Full name", 100, "name"],
+    ["phone", "Phone number", 30, "tel"],
+    ["city", "Home city", 80, "address-level2"],
+    ["country", "Country or region", 80, "country-name"],
+    ["occupation", "Occupation", 100, "organization-title"],
+    ["languages", "Languages spoken", 120, "off"],
+  ];
+  const progress = (p) =>
+    Math.round(
+      ([...profileFields.map(([k]) => k), "bio", "timeZone"].filter((k) =>
+        p[k]?.trim(),
+      ).length *
+        100) /
+        8,
+    );
+  function profileCard(p) {
+    const percent = progress(p);
+    return `<section class="sheet idcard"><div class="monogram">${esc(p.name.slice(0, 1).toUpperCase())}</div><h3>${esc(p.name)}</h3><p>${esc(p.email)}</p>${badge(role)}<hr><div class="row"><b>Profile complete</b><strong>${percent}%</strong></div><progress value="${percent}" max="100"></progress><small>Member since ${esc(me.createdAt?.slice(0, 10))} · #${me.id}</small>${page === "profile" ? btn("logout", "Sign out") : jump("profile", "Edit profile →")}</section>`;
+  }
+  async function profile() {
+    const [p, signIns] = await Promise.all([
+      api("users/profile"),
+      api("workspace/sign-ins"),
+    ]);
+    const zones = [
+      ...new Set(
+        [
+          "UTC",
+          ...Intl.supportedValuesOf("timeZone"),
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+          p.timeZone,
+        ].filter(Boolean),
+      ),
+    ].sort();
+    return `<div class="account-grid"><div class="stack">${profileCard(p)}${block(title("Recent sign-ins") + (signIns.map((t) => `<div class="feedrow"><span>${icon("profile")}</span><div><b>${esc(new Date(t).toLocaleDateString(undefined, { dateStyle: "medium", timeZone: p.timeZone || undefined }))}</b><small>${esc(new Date(t).toLocaleTimeString(undefined, { timeStyle: "short", timeZone: p.timeZone || undefined }))}</small></div></div>`).join("") || empty("Sign-ins appear here after you log in.")))}</div><section class="sheet">${title("Personal information")}<p>Only you can see your phone number and time zone here. Administrators can review your other details for hosting applications.</p>
+ <form id="personal">
+ ${profileFields.map(([key, label, max, auto]) => `<label>${label}<input name="${key}" autocomplete="${auto}" maxlength="${max}" ${key === "name" ? "required" : key === "phone" ? 'type="tel" placeholder="+1 555 010 1234"' : ""} value="${esc(p[key])}"></label>`).join("")}
+ <label class="wide">Notification time zone<select name="timeZone"><option value="">Device time</option>${zones.map((z) => `<option ${p.timeZone === z ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
+ <label class="wide">About me<textarea name="bio" maxlength="600" rows="5" placeholder="Share your travel interests or hosting experience">${esc(p.bio)}</textarea></label>
+ <div class="wide row"><button type="reset">Discard changes</button><button class="primary">Save profile</button></div>
+ </form></section></div>`;
+  }
+  let unread = 0,
+    lastAccount,
+    pollVersion = 0;
+  function paintCount(count) {
+    unread = count;
+    document.querySelectorAll("[data-count]").forEach((el) => {
+      el.textContent = count > 99 ? "99+" : String(count);
+      el.hidden = !count;
+    });
+  }
+  async function syncInbox() {
+    if (!user || document.hidden) return;
+    const account = user.id,
+      seq = ++pollVersion;
+    try {
+      const n = await api("notifications/unread");
+      if (account !== user?.id || seq !== pollVersion) return;
+      if (lastAccount === account && n > unread) {
+        if (root.hidden || page !== "notifications")
+          say("New notification received");
+        if (!root.hidden && page === "notifications" && !dialog.open)
+          guard(() => open(page, filter));
+      }
+      lastAccount = account;
+      paintCount(n);
+    } catch {
+      /* A transient polling failure must not interrupt an active form. */
+    }
+  }
+  setInterval(syncInbox, 15000);
+  document.addEventListener("visibilitychange", syncInbox);
+  const bell = () =>
+    `<button class="bell" type="button" data-work="go" data-key="notifications" aria-label="Notifications">${icon("notifications")}<b data-count hidden></b></button>`;
+  $("#account").insertAdjacentHTML("beforebegin", bell());
+  $("header .bell").hidden = !user;
+  if (user) syncInbox();
+  async function notifications() {
+    const [r, p] = await Promise.all([
+      api("notifications?" + params()),
+      api("users/profile"),
+    ]);
+    const unreadOnly = filter.unread === "true";
+    return block(
+      `<div class="batch">${control("go", "All updates", "notifications", unreadOnly ? "" : "primary")}${control("unread", "Unread only", "", unreadOnly ? "primary" : "")}${control("markAll", "Mark all as read", "", "plain")}</div>` +
+        (r.items
+          .map((n) => {
+            const dest = Object.hasOwn(titles, n.destination)
+              ? n.destination
+              : "overview";
+            const time = new Date(n.createdAt).toLocaleString("en-US", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: p.timeZone || undefined,
+            });
+            return `<article class="update ${n.readAt ? "" : "fresh"}"><span>${icon(dest)}</span><div><small>${esc(n.kind.replaceAll("_", " "))} · ${esc(time)}</small><h3>${esc(n.subject)}</h3><p>${esc(n.message)}</p><div class="actions">${control("follow", titles[dest] + " →", n.id + "-" + dest, "plain")}${control(n.readAt ? "unsee" : "seen", n.readAt ? "Mark unread" : "Mark read", n.id)}</div></div></article>`;
+          })
+          .join("") ||
+          empty(
+            unreadOnly
+              ? "All caught up."
+              : "New booking, payment, message and account updates will appear here.",
+          )) +
+        pager(r),
+    );
+  }
+  async function adminOverview() {
+    const [db, users, events] = await Promise.all([
+      api(ops + "database"),
+      api("admin/accounts?pending=true"),
+      api(ops + "audit"),
+    ]);
+    return (
+      stats([
+        ["Accounts", db.rows.Accounts],
+        ["Properties", db.rows.Properties],
+        ["Hosting requests", users.total],
+        ["Audit events", db.rows["Audit events"]],
+      ]) +
+      `<div class="split">${block(
+        title(
+          "Hosting applications",
+          control("applications", "Review all", "", "plain"),
+        ) +
+          (users.items
+            .slice(0, 4)
+            .map(
+              (u) =>
+                `<div class="feedrow"><span>${icon("accounts")}</span><div><b>${esc(u.name)}</b><small>${esc(u.email)}</small></div>${control("member", "Profile", u.id)}</div>`,
+            )
+            .join("") || empty("No applications awaiting review.")) +
+          title("Database connection", jump("database", "Inspect →")) +
+          `<div class="feedrow"><span>${icon("database")}</span><div><b>${esc(db.engine)} · ${esc(db.storage)}</b><small>${db.connected ? "Connected" : "Unavailable"}</small></div></div>`,
+      )}
+ ${block(
+   title("Recent activity", jump("audit", "Full log →")) +
+     events.items
+       .slice(0, 5)
+       .map(
+         (e) =>
+           `<div class="feedrow"><span>${icon("audit")}</span><div><b>${esc(e.category)} · ${esc(e.action)}</b><small>${stamp(e.occurredAt)} · ${e.status || "Recorded"}</small></div>${control("trace", "Trace", e.requestId, "plain")}</div>`,
+       )
+       .join(""),
+ )}</div>`
+    );
+  }
   async function overview() {
+    if (role === "Admin") return adminOverview();
     if (role === "Guest") {
-      const [trips, likes, threads] = await Promise.all([
+      const [trips, likes, threads, person] = await Promise.all([
         api("bookings/my-bookings"),
         api("wishlists"),
         api("conversations"),
+        api("users/profile"),
       ]);
       const next = trips
         .filter((x) => x.status !== "CANCELLED" && x.checkOutDate > date(0))
@@ -137,6 +291,7 @@ const workspace = (() => {
             next.filter((x) => x.status === "RESERVED").length,
           ],
         ]) +
+        `<div class="traveler">${profileCard(person)}<div class="stack">` +
         block(
           title("Your next stays", btn("home", "Find a stay", "", "primary")) +
             guestTable(next),
@@ -154,7 +309,8 @@ const workspace = (() => {
               empty("Tap the heart on a property to save it here.")
             }</div>`,
         ) +
-        hosting()
+        hosting() +
+        "</div></div>"
       );
     }
     const [summary, latest, slots, properties] = await Promise.all([
@@ -373,6 +529,10 @@ const workspace = (() => {
   }
   async function content() {
     switch (page) {
+      case "profile":
+        return profile();
+      case "notifications":
+        return notifications();
       case "calendar":
         return calendar();
       case "reports":
@@ -476,7 +636,7 @@ const workspace = (() => {
             table(
               ["Account", "Role", "Joined", "Host access"],
               r.items.map((u) => [
-                `<b>${esc(u.name)} · #${u.id}</b><small>${esc(u.email)}</small>`,
+                `<b>${esc(u.name)} · #${u.id}</b><small>${esc(u.email)}</small>${control("member", "View profile", u.id, "plain")}`,
                 badge(roleOf(u)),
                 u.createdAt?.slice(0, 10) || "—",
                 roleOf(u) === "Admin"
@@ -627,6 +787,27 @@ const workspace = (() => {
       .replace(/([a-z])([A-Z])/g, "$1 $2")
       .replace(/^./, (c) => c.toUpperCase());
   }
+  function welcome() {
+    const [heading, summary, action] =
+      role === "Admin"
+        ? [
+            "Platform operations",
+            "Review applications, monitor activity and manage access.",
+            jump("accounts", "Manage people →"),
+          ]
+        : role === "Host"
+          ? [
+              "Hosting desk",
+              "Track reservations, adjust availability and review payouts.",
+              jump("calendar", "Manage availability →"),
+            ]
+          : [
+              "Your travel plans",
+              "Keep upcoming trips, saved stays and messages together.",
+              btn("home", "Find a stay →"),
+            ];
+    return `<section class="welcome"><div><h3>${heading}</h3><p>${summary}</p></div>${action}</section>`;
+  }
   function leave() {
     version++;
     root.hidden = true;
@@ -662,6 +843,7 @@ const workspace = (() => {
             ...(role === "Admin" ? ["accounts", "audit", "database"] : []),
             "itinerary",
           ];
+    tabs.push("notifications", "profile");
     page = tabs.includes(tab) ? tab : "overview";
     filter = tab === page ? options : {};
     let html;
@@ -678,11 +860,15 @@ const workspace = (() => {
     document
       .querySelectorAll("nav button")
       .forEach((b) => b.classList.toggle("active", b.dataset.act === "desk"));
-    root.innerHTML = `<aside><a class="deskbrand" href="./">roam <small>Workspace</small></a><div class="identity"><span>${esc(me.name.slice(0, 1).toUpperCase())}</span><div><b>${esc(me.name)}</b><small>${role} · #${me.id}</small></div></div>
+    root.dataset.role = role;
+    root.innerHTML = `<aside><a class="deskbrand" href="./">roam <small>${role === "Admin" ? "Control center" : role === "Host" ? "Hosting" : "Travel"}</small></a><div class="identity"><span>${esc(me.name.slice(0, 1).toUpperCase())}</span><div><b>${esc(me.name)}</b><small>${role} · #${me.id}</small></div></div>
  <select id="mobile-menu" aria-label="Dashboard section">${tabs.map((t) => `<option value="${t}" ${page === t ? "selected" : ""}>${titles[t]}</option>`).join("")}</select><div class="menu">${tabs.map((t) => `<button type="button" data-work="go" data-key="${t}" ${page === t ? 'aria-current="page"' : ""}>${icon(t)}${titles[t]}</button>`).join("")}</div>
- <button data-act="home">← Explore stays</button><div class="signout">${btn("account", "My profile")}${btn("logout", "Sign out")}</div></aside>
+ <button data-act="home">← Explore stays</button><div class="signout">${btn("logout", "Sign out")}</div></aside>
  <div class="desk-body"><div class="row desk-title"><div><small>${role === "Admin" ? "Platform administration" : role === "Host" ? "Host dashboard" : "Guest dashboard"}</small>
- <h2>${page === "overview" && role === "Guest" ? "Hello, " + esc(me.name.split(" ")[0]) : titles[page]}</h2></div>${control("refresh", "↻ Refresh")}</div>${html}</div>`;
+ <h2>${page === "overview" && role === "Guest" ? "Hello, " + esc(me.name.split(" ")[0]) : titles[page]}</h2></div><div class="actions">${bell()}${control("refresh", "↻ Refresh")}</div></div>${page === "overview" ? welcome() : ""}${html}</div>`;
+    paintCount(user.id === lastAccount ? unread : 0);
+    syncInbox();
+    window.scrollTo(0, 0);
     const menu = root.querySelector(".menu");
     const selected = menu.querySelector("[aria-current]");
     if (menu.scrollWidth > menu.clientWidth) {
@@ -788,6 +974,34 @@ const workspace = (() => {
           "performance-" + (filter.start || date(-29)),
         );
       }
+      case "member": {
+        const p = await api("admin/accounts/" + id),
+          u = p.account;
+        return show(
+          u.name,
+          `<p>${esc(u.email)} · ${esc(roleOf(u))} #${u.id}</p>${line("Member since", u.createdAt.slice(0, 10))}${line("Location", [p.city, p.country].filter(Boolean).join(", ") || "—")}${line("Occupation", p.occupation || "—")}${line("Languages", p.languages || "—")}<h3>About</h3><p>${esc(p.bio || "No bio provided.")}</p>`,
+        );
+      }
+      case "unread":
+        return open("notifications", { unread: "true" });
+      case "markAll":
+        await api("notifications/read-all", "POST");
+        return open("notifications");
+      case "follow":
+      case "seen":
+      case "unsee": {
+        const [item, dest] = key.split("-");
+        await api(
+          "notifications/" + item + "?read=" + (task !== "unsee"),
+          "PATCH",
+        );
+        return task === "follow"
+          ? open(dest)
+          : open("notifications", {
+              ...filter,
+              page: filter.unread ? 0 : filter.page || 0,
+            });
+      }
       case "go":
         return open(key);
       case "page":
@@ -864,6 +1078,7 @@ const workspace = (() => {
       case "export":
         return csv();
       case "trace":
+        if (!dialog.open) return open("audit", { requestId: key });
         filter = { requestId: key };
         dialog.close();
         return;
@@ -902,6 +1117,13 @@ const workspace = (() => {
   });
   root.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (e.target.id === "personal")
+      return guard(async () => {
+        const updated = await api("users/profile", "PUT", data(e.target));
+        auth({ ...user, name: updated.name });
+        await open("profile");
+        say("Profile saved.");
+      }, e.submitter);
     guard(() => open(page, data(e.target)), e.submitter);
   });
   dialog.addEventListener("close", () => {

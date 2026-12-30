@@ -42,6 +42,15 @@ public class User {
     @Column(nullable = false)
     private String password;
 
+    private String phone;
+    private String city;
+    private String country;
+    private String occupation;
+    private String languages;
+    @Column(length = 600)
+    private String bio;
+    private String timeZone;
+
     private LocalDateTime hostingRequestedAt;
     private LocalDateTime hostingDeclinedAt;
 

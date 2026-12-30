@@ -41,7 +41,17 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(USER_NOT_FOUND));
 
-        user.setName(request.getName());
+        if (request.getTimeZone() != null && !request.getTimeZone().isBlank()
+                && !java.time.ZoneId.getAvailableZoneIds().contains(request.getTimeZone()))
+            throw new dev.rupom.project.airbnb.exception.BadRequestException("Invalid time zone.");
+        user.setName(request.getName().strip());
+        if (request.getPhone() != null) user.setPhone(request.getPhone().strip());
+        if (request.getCity() != null) user.setCity(request.getCity().strip());
+        if (request.getCountry() != null) user.setCountry(request.getCountry().strip());
+        if (request.getOccupation() != null) user.setOccupation(request.getOccupation().strip());
+        if (request.getLanguages() != null) user.setLanguages(request.getLanguages().strip());
+        if (request.getBio() != null) user.setBio(request.getBio().strip());
+        if (request.getTimeZone() != null) user.setTimeZone(request.getTimeZone().strip());
         User updatedUser = userRepository.save(user);
         log.info("Profile updated for user id: {}", userId);
         return userMapper.toUserResponse(updatedUser);

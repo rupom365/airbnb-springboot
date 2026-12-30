@@ -47,6 +47,22 @@ Hosts and admins can open the action queue to review requests and payment holds.
 
 Performance defaults to the last 30 days including today. CSV exports cover confirmed arrivals and their full stay totals in USD. Capacity includes holds. Missing dates are striped and suppress the overall percentage. Managers only see properties they own.
 
+### Member profiles and in-app alerts
+
+My profile includes contact details, home location, occupation, languages, bio, notification time zone and the last five successful logins. The admin detail response excludes phone and time zone. Missing optional fields in a profile update retain their prior values. Send an empty string to clear a field.
+
+Notifications are stored in account_notice. The bell checks the unread count every 15 seconds while the tab is visible and on return to the tab. Use the inbox to filter unread updates, change read state or follow a link to the relevant workspace. Booking, message, payment and payout events run through local Spring events when Kafka is disabled. When enabled, Kafka consumers handle delivery. Hosting applications and decisions create alerts in the access transaction. Existing historical events are not backfilled. These are in-app alerts only.
+
+| Method | Route under /api/v1 | Purpose |
+|---|---|---|
+| GET, PUT | /users/profile | Manage the signed-in user's profile |
+| GET | /workspace/sign-ins | Last five successful logins |
+| GET | /admin/accounts/{id} | Review a member as an administrator |
+| GET | /notifications?unread=true&page=0 | Read the signed-in user's inbox, omit unread for all items |
+| GET | /notifications/unread | Count unread alerts |
+| PATCH | /notifications/{id}?read=true | Mark one alert read or unread |
+| POST | /notifications/read-all | Mark all of the current user's alerts read |
+
 ### Role dashboards
 
 Sign in from the home page to open the dashboard. Use Explore to return to search and the role button in the header to reopen it.

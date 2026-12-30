@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface AuditRepository extends JpaRepository<AuditEntry, Long> {
+    java.util.List<AuditEntry> findTop5ByActorIdAndCategoryAndActionAndStatusOrderByIdDesc(
+            Long actorId, String category, String action, int status);
+
     @Query("""
         select a from AuditEntry a
         where (:category = '' or a.category = :category)
